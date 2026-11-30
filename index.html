@@ -7615,8 +7615,12 @@ function initPicEd(){const pal=$('#picPal');pal.innerHTML=PAL.map((c,i)=>`<b dat
        if(t!==snakeTab){snakeTab=t;snake(t)}};
      // opening a tab: its sub-tabs come out from under it one after another, down and then along to their places, like a conga line
      let snakeTab='main';const snake=t=>{if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;const tb=tabs.find(b=>b.dataset.tab===t);if(!tb)return;
-       const T=tb.getBoundingClientRect();[...bar.children].forEach((b,i)=>{const B=b.getBoundingClientRect(),dx=T.left+(T.width-B.width)/2-B.left,dy=T.top+(T.height-B.height)/2-B.top;
-         b.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:`translate(${dx}px,0)`,offset:.4},{transform:'translate(0,0)'}],{duration:260+90*Math.abs(dx)/60,delay:i*110,easing:'linear',fill:'backwards'})})};
+       // single file at one steady speed: the one going furthest leads, and each of the others comes out from under the tab only
+       // once the one ahead has moved a full button clear, then follows the same path (down, then along) and stops at its place
+       const T=tb.getBoundingClientRect(),V=.45,L=[...bar.children].map(b=>{const B=b.getBoundingClientRect(),dx=T.left+(T.width-B.width)/2-B.left,dy=T.top+(T.height-B.height)/2-B.top;return{b,dx,dy,len:Math.abs(dy)+Math.abs(dx),w:B.width}}).sort((p,q)=>q.len-p.len);
+       let at=0;L.forEach(({b,dx,dy,len,w})=>{const dur=Math.max(1,len)/V;
+         b.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:`translate(${dx}px,0)`,offset:Math.min(.99,Math.abs(dy)/Math.max(1,len))},{transform:'translate(0,0)'}],{duration:dur,delay:at,easing:'linear',fill:'backwards'});
+         at+=(w+2)/V})};
      window.homeSub=k=>{cur.main=k;window.stTab('main')};window.stTab('main')}
     // the tabs are pixel icons: a house, a gear, a person (12x12, scaled up with crisp pixels)
     const ICO={main:['     ##     ','    ####    ','   ######   ','  ########  ',' ########## ','  ########  ','  ########  ','  ###  ###  ','  ###  ###  ','  ###  ###  ','  ###  ###  ','            '],
