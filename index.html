@@ -65,7 +65,7 @@ h1,h2,h3{font-family:DGPixel,'VT323',sans-serif;font-weight:400;letter-spacing:.
 /* every tab and sub-tab button is a square, packed edge to edge */
 #stTabs,#stSub{gap:0!important}#stSub{padding:0!important;margin-top:-2px}#stTabs>button,#stSub>button{box-sizing:border-box;min-height:0!important;min-width:0!important;padding:0!important;display:flex;align-items:center;justify-content:center;border-bottom-width:2px!important}
 #stTabs>button{width:56px;height:56px}#stSub>button{width:42px;height:42px}#stTabs>button+button:not(#hideUi+button),#stSub>button+button{margin-left:-2px}
-#stTabs>button.on,#stSub>button.on{position:relative;z-index:1}
+#stTabs>button.on:not(#hideUi),#stSub>button.on{position:relative;z-index:1}
 @media (max-width:600px){#stTabs>button{width:46px;height:46px}#stSub>button{width:38px;height:38px}}
 /* a tab's sub-categories, in a row under the tabs while that tab is open */
 #stSub{flex-basis:100%;display:flex;justify-content:inherit;gap:4px;padding:6px 0 0}#stSub:empty{display:none}
@@ -74,6 +74,12 @@ h1,h2,h3{font-family:DGPixel,'VT323',sans-serif;font-weight:400;letter-spacing:.
 #start.hasSub{padding-top:104px}.subOff{display:none!important}
 #stTabs button.on{background:#3a342a;color:var(--ink);border-color:var(--rust)}
 #stTabs button:hover{color:var(--ink)}
+/* every scrollbar is pixel art: square, a hard-edged bevel on the thumb, no rounding or arrows (Firefox only takes the two colours) */
+::-webkit-scrollbar{width:14px;height:14px}::-webkit-scrollbar-button{display:none;width:0;height:0}
+::-webkit-scrollbar-track{background:#1a1814;box-shadow:inset 2px 0 0 #0b0a08,inset 0 2px 0 #0b0a08}
+::-webkit-scrollbar-thumb{background:#8a8270;border:2px solid #0b0a08;border-radius:0;box-shadow:inset 2px 2px 0 #c8bfa8,inset -2px -2px 0 #4a4334}
+::-webkit-scrollbar-thumb:hover{background:#a39a84}::-webkit-scrollbar-thumb:active{background:#c8bfa8}::-webkit-scrollbar-corner{background:#1a1814}
+@supports (-moz-appearance:none){*{scrollbar-color:#8a8270 #1a1814}}
 #start{padding-top:64px;scrollbar-gutter:stable} /* (the long main menu scrolls and the others don't: room kept for the scrollbar either way, so all three line up) */
 #profPanel.inTab{position:static;transform:none;max-width:880px;width:100%;max-height:none;overflow:visible;margin:0 auto;padding:clamp(18px,3vw,34px);box-sizing:border-box;background:transparent;border:0;box-shadow:none}
 #profPanel.inTab h1{font-size:clamp(40px,9vw,80px)}
@@ -9871,9 +9877,9 @@ async function encodeSave(){const raw=new TextEncoder().encode(JSON.stringify(co
 async function decodeSave(code){code=(code||'').trim();if(!/^DG1[zr]/.test(code))throw new Error('Not a Dead Ground save code');
   let u=unb64(code.slice(4));if(code[3]==='z'){u=await zip(u,1);if(!u)throw new Error('This browser cannot unpack compressed saves')}
   const st=JSON.parse(new TextDecoder().decode(u));if(st.v!==1&&st.v!==2)throw new Error('Unknown save version');return st}
-// ---- save slots: three worlds. Each is stored as its compressed bytes in IndexedDB (no text encoding, so about a third of the size a
+// ---- save slots: up to five worlds. Each is stored as its compressed bytes in IndexedDB (no text encoding, so about a third of the size a
 // localStorage string took, and far more room), with a small summary per slot in localStorage for the start screen
-const SLOT_N=3,SLOTK='deadground-slots';
+const SLOT_N=5,SLOTK='deadground-slots';
 // the world list is kept in memory for this page (SLOTM), mirrored to localStorage and to IndexedDB beside the saves. A failed
 // localStorage write (storage full, private mode) no longer makes worlds vanish: the page keeps listing them, and the next load
 // rebuilds the list from IndexedDB
@@ -10108,18 +10114,19 @@ $('#bCont').onclick=()=>loadSlot(selSlot);
 // delete a saved one, or switch its seasons between the real calendar and the in-game cycle
 let selSlot=1;
 function slotAgo(t){const s_=(Date.now()-t)/1000;return s_<90?'just now':s_<5400?Math.round(s_/60)+' min ago':s_<129600?Math.round(s_/3600)+' h ago':Math.round(s_/86400)+' days ago'}
-// ---- moving a world to another slot: drag its grip onto another world, and the two swap places (save, name, colour, season settings)
-function slotDragStart(ev,a){ev.preventDefault();const box=$('#slots');let over=0;const rows=[...box.querySelectorAll('[data-pick]')],src=rows.find(r=>+r.dataset.pick===a);
+// ---- moving a world to another slot: drag it (from any empty part of it) onto another world, and the two swap places (save, name, colour, season settings)
+let slotDragging=false;addEventListener('touchmove',e=>{if(slotDragging)e.preventDefault()},{passive:false}); // (no scrolling while a world is being dragged)
+function slotDragStart(ev,a){if(ev.cancelable)ev.preventDefault();const box=$('#slots');let over=0;const rows=[...box.querySelectorAll('[data-pick]')],src=rows.find(r=>+r.dataset.pick===a);
   // where each world sits when the drag starts: the target is picked from these (rows move about during the preview, which would
   // otherwise make the one under the pointer flicker back and forth)
   const rects=rows.map(r=>{const b=r.getBoundingClientRect();return{n:+r.dataset.pick,top:b.top,bottom:b.bottom}});
-  if(src){src.style.opacity='.7';src.style.outline='2px solid '+slotTheme(a).c}document.body.style.cursor='grabbing';
+  if(src){src.style.opacity='.7';src.style.outline='2px solid #e8dcc0'}document.body.style.cursor='grabbing';
   // the preview: the list shown as it will be after letting go (the two worlds already swapped), the other one outlined
   const show=n=>{for(const r of rows)box.appendChild(r);if(n&&n!==a){const t=rows.find(r=>+r.dataset.pick===n),m=document.createElement('div');src.before(m);t.before(src);m.replaceWith(t)}
-    for(const r of rows)if(r!==src)r.style.outline=+r.dataset.pick===n&&n!==a?'2px dashed '+slotTheme(n).c:''};
+    for(const r of rows)if(r!==src)r.style.outline=+r.dataset.pick===n&&n!==a?'2px dashed #e8dcc0':''};
   const top0=box.getBoundingClientRect().top;
   const move=e=>{const y=e.clientY-(box.getBoundingClientRect().top-top0);let n=0;for(const q of rects)if(y>=q.top&&y<q.bottom){n=q.n;break}if(!n){const f=rects[0],l=rects[rects.length-1];if(y<f.top)n=f.n;else if(y>=l.bottom)n=l.n}if(n!==over){over=n;show(over)}};
-  const up=async()=>{removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.cursor='';
+  const up=async()=>{slotDragging=false;setTimeout(()=>{slotDragStart.moved=false},0);removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);document.body.style.cursor='';
     for(const r of rows){r.style.outline='';r.style.opacity=''}
     if(over&&over!==a)await slotSwap(a,over);else show(0)};
   addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up)}
@@ -10136,12 +10143,11 @@ let preloadN=0;
 function preloadSlot(n){const e=slotMeta()[n-1];if(!e)return;if(slotReady(n)){renderSlots();return}preloadN=n;renderSlots();
   WORLD.race=e.mode==='racing';WORLD.range=e.mode==='range'||e.mode==='gore lab'?1:e.mode==='weather lab'?2:0;withSeed(e.seed,()=>{preloadN=0;renderSlots()})}
 function renderSlots(){const box=$('#slots');if(!box)return;const m=slotMeta(),pend=JSON.parse(localStorage.getItem('deadground-slotrs')||'[1,1,1]');
-  // all three worlds are always listed, on every device: a saved one with its details, an empty one ready for a new game
+  // all five worlds are always listed, on every device: a saved one with its details, an empty one ready for a new game
   // (its Load in... opens Create new world for that slot)
   // (until you pick one yourself, the first saved world is selected; after that your pick stays, empty or not)
   if(!renderSlots.picked&&!m[selSlot-1]){const f=m.findIndex(e=>e);if(f>=0)selSlot=f+1}
-  box.innerHTML=m.map((e,i)=>{const n=i+1,rs=e?e.rs!==0:pend[i]!==0;return `<div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0;padding:6px 8px 6px 16px;position:relative;border:2px solid var(--line);border-radius:0;background:${pxBg(slotTheme(n).bg)};image-rendering:pixelated;cursor:pointer" data-pick="${n}">
-    <span class="grip" data-grip="${n}" title="Drag to move this world to another slot" style="cursor:grab;touch-action:none;user-select:none;flex:none;width:18px;height:30px;padding:6px 0;margin:0;background:url(${pxGrip('#c8bfa8')}) center/18px 30px no-repeat;image-rendering:pixelated;opacity:.75"></span>
+  box.innerHTML=m.map((e,i)=>{const n=i+1,rs=e?e.rs!==0:pend[i]!==0;return `<div class="row" style="align-items:center;gap:8px;flex-wrap:wrap;margin:4px 0;padding:6px 8px 6px 16px;position:relative;border:2px solid var(--line);border-radius:0;background:${pxBg(slotTheme(n).bg)};image-rendering:pixelated;cursor:grab;user-select:none" data-pick="${n}">
     <label style="flex:1;cursor:pointer;display:flex;align-items:center;gap:10px;min-width:0"><span style="display:flex;flex-direction:column;justify-content:center;align-self:center;gap:2px;min-width:0"><b style="display:block;line-height:1.05;margin:0;padding:0;color:${slotTextCol(slotTheme(n).c)};text-shadow:0 2px 0 #000">${escH(slotName(n))}</b></span></label>
     <button class="edit wEd" data-edit="${n}" title="Edit ${escH(slotName(n))}" aria-label="Edit ${escH(slotName(n))}"></button>${preloadN===n?`<button class="go loadin wbtn wIc" disabled title="Play (loading...)" aria-label="Play ${escH(slotName(n))} (loading)" style="opacity:.8"><img alt="" src="${wIco('play','#fff8ea')}"></button>`:slotReady(n)?`<button class="go wbtn now wIc" data-now="${n}" title="Play" aria-label="Play ${escH(slotName(n))}"><img alt="" src="${wIco('play','#fff8ea')}"></button>`:`<button class="go loadin wbtn wIc" data-load="${n}" title="Play" aria-label="Play ${escH(slotName(n))}"><img alt="" src="${wIco('play','#fff8ea')}"></button>`}</div>`}).join('');
   box.querySelectorAll('input[name=slotSel]').forEach(r=>r.onchange=()=>{selSlot=+r.value;renderSlots.picked=true;renderSlots()});
@@ -10153,9 +10159,16 @@ function renderSlots(){const box=$('#slots');if(!box)return;const m=slotMeta(),p
   // the other worlds: a saved one asks how to load it (survival or creative, rename); an empty one starts a new world there
   box.querySelectorAll('[data-load]').forEach(b=>b.onclick=()=>{const n=+b.dataset.load;if(n!==selSlot){selSlot=n;renderSlots.picked=true;renderSlots()}if(slotMeta()[n-1])playDlg(n);else newDlg(n)});
   // clicking a world's box only picks it (highlighted); nothing loads until a button is pressed
-  box.querySelectorAll('[data-pick]').forEach(d=>d.onclick=ev=>{if(ev.target.closest('button,input[type=checkbox],.grip'))return;const n=+d.dataset.pick;if(n!==selSlot){selSlot=n;renderSlots.picked=true;renderSlots()}});
+  box.querySelectorAll('[data-pick]').forEach(d=>d.onclick=ev=>{if(ev.target.closest('button,input[type=checkbox]')||slotDragStart.moved)return;const n=+d.dataset.pick;if(n!==selSlot){selSlot=n;renderSlots.picked=true;renderSlots()}});
   box.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editDlg(+b.dataset.edit));
-  box.querySelectorAll('[data-grip]').forEach(g=>g.onpointerdown=ev=>slotDragStart(ev,+g.dataset.grip));
+  // a world is moved by pressing on any empty part of it and dragging (with a mouse: once it has moved a few pixels; on a touch
+  // screen: after holding still for a moment, so a swipe still scrolls the list)
+  box.querySelectorAll('[data-pick]').forEach(d=>d.onpointerdown=ev=>{if(ev.button>0||ev.target.closest('button,input,select,textarea'))return;
+    const n=+d.dataset.pick,x0=ev.clientX,y0=ev.clientY,touch=ev.pointerType!=='mouse';slotDragStart.moved=false;let t=0,done=false;
+    const end=()=>{done=true;clearTimeout(t);removeEventListener('pointermove',mv);removeEventListener('pointerup',end);removeEventListener('pointercancel',end)};
+    const go=e=>{end();slotDragStart.moved=true;slotDragging=true;slotDragStart(e,n)};
+    const mv=e=>{const far=Math.hypot(e.clientX-x0,e.clientY-y0)>6;if(!touch&&far)go(e);else if(touch&&far)end()};
+    if(touch)t=setTimeout(()=>{if(!done)go(ev)},350);addEventListener('pointermove',mv);addEventListener('pointerup',end);addEventListener('pointercancel',end)});
   box.querySelectorAll('[data-rs]').forEach(c=>c.onchange=()=>{const n=+c.dataset.rs,pp=JSON.parse(localStorage.getItem('deadground-slotrs')||'[1,1,1]');pp[n-1]=c.checked?1:0;localStorage.setItem('deadground-slotrs',JSON.stringify(pp))});showSlotStats();wLoadDraw()}
 // a world that's already made (the one you just left, or the one generated on the start screen) loads without asking
 function slotReady(n){const e=slotMeta()[n-1];if(!e)return menuFresh(n);if(n===LEFT_SLOT)return true;return worldReady&&!worldUsed&&e.seed===seed&&!!WORLD.genRace===(e.mode==='racing')&&(WORLD.genRange|0)===(e.mode==='range'||e.mode==='gore lab'?1:e.mode==='weather lab'?2:0)}
@@ -10164,14 +10177,14 @@ function slotReady(n){const e=slotMeta()[n-1];if(!e)return menuFresh(n);if(n===L
 const SLOT_BGS={plain:['Plain','none'],asphalt:['Asphalt','repeating-linear-gradient(90deg,#2a2a2a 0 18px,#303030 18px 20px)'],grass:['Grass','linear-gradient(180deg,#2f4a22,#1d2d15)'],
   rust:['Rust','linear-gradient(135deg,#4a2a18,#2a1810)'],sunset:['Sunset','linear-gradient(180deg,#6a3a2a,#2a1a30)'],night:['Night','radial-gradient(circle at 70% 20%,#2a3550,#0b0f1a 70%)'],
   snow:['Snow','linear-gradient(180deg,#4a5560,#2a3038)'],stripes:['Racing stripes','repeating-linear-gradient(135deg,#222 0 14px,#3a1414 14px 28px)'],blood:['Blood','radial-gradient(circle at 30% 60%,#4a0e0e,#1a0808 70%)']};
-const SLOT_THEME_DEF=[{c:'#a3ae5e',bg:'rust'},{c:'#e0b030',bg:'asphalt'},{c:'#89abd5',bg:'plain'}];
+const SLOT_THEME_DEF=[{c:'#a3ae5e',bg:'rust'},{c:'#e0b030',bg:'asphalt'},{c:'#89abd5',bg:'plain'},{c:'#d58a89',bg:'night'},{c:'#b48ad5',bg:'grass'}];
 // pixel-art icons for the world list, drawn small and scaled up with crisp pixels: the selection ring (dot in the middle when picked)
 // and the drag grip's six dots
 const WLI=new Map();
 // a world's card background as pixel art: the same looks as before, drawn on a small grid (4 screen pixels a pixel) with dithered
 // colour steps instead of smooth gradients
 const PXBG_W=220,PXBG_H=70,BAYER=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
-function pxBg(key){if(!key||key==='plain'||!SLOT_BGS[key])return 'none';const k='bg'+key;let u=WLI.get(k);
+function pxBg(key){if(!key||!SLOT_BGS[key])key='plain';const k='bg'+key;let u=WLI.get(k);
   if(!u){const W=PXBG_W,H=PXBG_H,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d'),im=x.createImageData(W,H),D=im.data;
     const hx=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)],mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t];
     const rnd=(i,j)=>{let h=(i*374761393+j*668265263)|0;h=(h^(h>>>13))*1274126177;return((h^(h>>>16))>>>0)/4294967296};
@@ -10179,13 +10192,15 @@ function pxBg(key){if(!key||key==='plain'||!SLOT_BGS[key])return 'none';const k=
     const step=(t,i,j)=>{const q=t*6,f=q-Math.floor(q),th=(BAYER[(j&3)*4+(i&3)]+.5)/16;return Math.min(1,Math.max(0,(Math.floor(q)+(f>th?1:0))/6))};
     const G={grass:['#2f4a22','#1d2d15'],rust:['#4a2a18','#2a1810'],sunset:['#6a3a2a','#2a1a30'],snow:['#4a5560','#2a3038'],night:['#2a3550','#0b0f1a'],blood:['#4a0e0e','#1a0808']}[key];
     for(let j=0;j<H;j++)for(let i=0;i<W;i++){let c;const u_=i/W,v_=j/H;
-      if(key==='asphalt'){c=hx(i%5===4?'#303030':'#2a2a2a');const r=rnd(i,j);if(r<.06)c=mix(c,[70,70,70],.6);else if(r>.95)c=mix(c,[10,10,10],.6)}
+      // plain: one flat stone grey, with a faint pixel grain so it reads as a surface, not a hole
+      if(key==='plain'){c=hx('#2b2824');const r=rnd(i,j);if(r<.08)c=mix(c,[60,56,50],.5);else if(r>.92)c=mix(c,[14,13,11],.5)}
+      else if(key==='asphalt'){c=hx(i%5===4?'#303030':'#2a2a2a');const r=rnd(i,j);if(r<.06)c=mix(c,[70,70,70],.6);else if(r>.95)c=mix(c,[10,10,10],.6)}
       else if(key==='stripes'){c=hx(Math.floor((i+j)/4)%2?'#3a1414':'#222222')}
       else if(key==='night'||key==='blood'){const cx=key==='night'?.7:.3,cy=key==='night'?.2:.6,d=Math.hypot((u_-cx)*W/H,v_-cy);c=mix(hx(G[0]),hx(G[1]),step(Math.min(1,d/(key==='night'?1.6:1.3)),i,j));if(key==='night'&&rnd(i,j)>.993)c=[200,210,230]}
       else{const t=key==='rust'?(u_*W/H*.5+v_)/(W/H*.5+1):v_;c=mix(hx(G[0]),hx(G[1]),step(t,i,j));if(key==='snow'&&rnd(i,j)>.985)c=[220,228,236]}
       const o=(j*W+i)*4;D[o]=c[0];D[o+1]=c[1];D[o+2]=c[2];D[o+3]=255}
     x.putImageData(im,0,0);u=cv.toDataURL();WLI.set(k,u)}
-  const base={asphalt:'#2a2a2a',stripes:'#222222',grass:'#1d2d15',rust:'#2a1810',sunset:'#2a1a30',snow:'#2a3038',night:'#0b0f1a',blood:'#1a0808'}[key]||'#222';
+  const base={plain:'#2b2824',asphalt:'#2a2a2a',stripes:'#222222',grass:'#1d2d15',rust:'#2a1810',sunset:'#2a1a30',snow:'#2a3038',night:'#0b0f1a',blood:'#1a0808'}[key]||'#222';
   return `url(${u}) left top/${PXBG_W*4}px ${PXBG_H*4}px no-repeat ${base}`}
 function pxRing(c,on){const k='r'+c+on;let u=WLI.get(k);if(u)return u;const N=13,cv=document.createElement('canvas');cv.width=cv.height=N;const x=cv.getContext('2d');x.fillStyle=c;
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const d=Math.hypot(i-6,j-6);if(d>=4.4&&d<=6.3||on&&d<=2.3)x.fillRect(i,j,1,1)}u=cv.toDataURL();WLI.set(k,u);return u}
@@ -10216,7 +10231,7 @@ function slotColSafe(c,def,min=3){if(!/^#[0-9a-fA-F]{6}$/.test(String(c)))return
   let out=hsl(h,sa,l);while(colContrast(out,COL_REF)<min&&l<.97){l=Math.min(.97,l+.02);out=hsl(h,sa,l)}return out}
 function slotTheme(n){let t=SLOT_THEME_DEF[n-1];try{const a=JSON.parse(localStorage.getItem('deadground-slotthemes')||'[]');if(a[n-1])t=Object.assign({},SLOT_THEME_DEF[n-1],a[n-1])}catch(e){}return Object.assign({},t,{c:slotColSafe(t.c,SLOT_THEME_DEF[n-1].c)})}
 function slotThemeSet(n,t){let a=[];try{a=JSON.parse(localStorage.getItem('deadground-slotthemes')||'[]')}catch(e){}a[n-1]=t;localStorage.setItem('deadground-slotthemes',JSON.stringify(a))}
-function slotName(n){try{const a=JSON.parse(localStorage.getItem('deadground-slotnames')||'[]');if(a[n-1])return a[n-1]}catch(e){}return['Apocalypse','Racing','World 3'][n-1]}
+function slotName(n){try{const a=JSON.parse(localStorage.getItem('deadground-slotnames')||'[]');if(a[n-1])return a[n-1]}catch(e){}return['Apocalypse','Racing','World 3','World 4','World 5'][n-1]||'World '+n}
 function slotNameSet(n,v){let a=[];try{a=JSON.parse(localStorage.getItem('deadground-slotnames')||'[]')}catch(e){}a[n-1]=v.trim().slice(0,24)||null;localStorage.setItem('deadground-slotnames',JSON.stringify(a))}
 function escH(t){return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 // the load dialog for a saved world: play it in survival or creative, rename it, or delete it
