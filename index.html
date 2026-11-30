@@ -67,7 +67,7 @@ h1,h2,h3{font-family:DGPixel,'VT323',sans-serif;font-weight:400;letter-spacing:.
 #stTabs,#stSub{gap:0!important}#stSub{padding:0!important;margin-top:-2px}#stTabs>button,#stSub>button{box-sizing:border-box;min-height:0!important;min-width:0!important;padding:0!important;display:flex;align-items:center;justify-content:center;border-bottom-width:2px!important}
 #stTabs>button{width:56px;height:56px}#stSub>button{width:42px;height:42px}#stTabs>button+button:not(#hideUi+button),#stSub>button+button{margin-left:-2px}
 #stTabs>button.on:not(#hideUi){position:relative;z-index:4}#stSub>button.on{position:relative;z-index:1}
-#stTabs>button:not(#hideUi){position:relative;z-index:3}#stSub{position:relative;z-index:1;clip-path:inset(0 -3000px -3000px -3000px)} /* (anything above the sub-tab row is hidden, so the row comes out from under the tab bar) */ /* (the tabs sit over their sub-tabs, which slide out from under them) */
+#stTabs>button:not(#hideUi){position:relative;z-index:3}#stSub{position:relative;z-index:1} /* (anything above the sub-tab row is hidden, so the row comes out from under the tab bar) */ /* (the tabs sit over their sub-tabs, which slide out from under them) */
 @media (max-width:600px){#stTabs>button{width:46px;height:46px}#stSub>button{width:38px;height:38px}}
 /* a tab's sub-categories, in a row under the tabs while that tab is open */
 #stSub{flex-basis:100%;display:flex;justify-content:inherit;gap:4px;padding:6px 0 0}#stSub:empty{display:none}
@@ -534,6 +534,8 @@ body:not(.touch) .stats .arm,body:not(.touch) .stats .cond{grid-column:1/-1;text
 /* every popup has a title bar across its top: the title in the middle, the close X on the right; it stays at the top while the
    popup's contents scroll under it */
 .kit{--kp:clamp(18px,3vw,34px)}
+.kit.hasBar{padding:0!important;display:flex;flex-direction:column;overflow:hidden!important}.kit.hasBar>.dlgBody{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:var(--kp)}
+.kit.hasBar>.dlgBar{position:static;margin:0;flex:none}
 .dlgBar{position:sticky;top:calc(-1*var(--kp));z-index:5;display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;gap:8px;margin:calc(-1*var(--kp)) calc(-1*var(--kp)) 16px;padding:8px;background:#2b2720;border-bottom:2px solid var(--btn-edge);text-align:center}
 .dlgBar>h1,.dlgBar>h2,.dlgBar>h3{grid-column:2;margin:0!important;padding:0!important;text-align:center!important;font-size:24px!important;line-height:1.2!important;overflow-wrap:anywhere}
 .dlgBar>.dlgX{grid-column:3;position:static!important;margin:0!important;top:auto!important;right:auto!important}
@@ -543,8 +545,8 @@ body:not(.touch) .stats .arm,body:not(.touch) .stats .cond{grid-column:1/-1;text
 #start{padding-bottom:44px!important}
 .lgBody{font-size:15px;line-height:21px;color:var(--ink)}.lgBody h4{margin:14px 0 4px;color:var(--lit);font-weight:normal}.lgBody p{margin:0 0 8px}
 /* the world list: a frame three worlds tall that scrolls, with a tab of buttons (New world, Load a save) hanging off its left side */
-#wFrame{display:flex;align-items:flex-start;margin:12px 0 0}
-#wSide{flex:none;display:flex;flex-direction:column;gap:6px;padding:6px;margin-top:10px;background:#2b2720;border:2px solid var(--btn-edge);border-right:0}
+#wFrame{display:flex;align-items:center;margin:12px 0 0} /* (the side buttons sit halfway down the frame) */
+#wSide{flex:none;display:flex;flex-direction:column;gap:6px;padding:6px;background:#2b2720;border:2px solid var(--btn-edge);border-right:0}
 #slots{flex:1;min-width:0;box-sizing:border-box;overflow-y:auto;overflow-x:hidden;padding:6px;display:flex;flex-direction:column;gap:6px;background:rgba(11,10,8,.55);border:2px solid var(--btn-edge)}
 #slots>[data-pick]{margin:0!important;flex:none}
 .wInfo{color:#c8bfa8;font-weight:normal}.wP{white-space:nowrap}.wB1{font-style:normal}
@@ -577,6 +579,10 @@ button.icoBtn img{width:28px;height:28px;image-rendering:pixelated;display:block
 #edDlg .row>label:has(input[type=color]){flex:0 0 auto}
 .kit>h3:first-of-type{font-size:26px;margin-bottom:12px!important;text-align:center;padding:0 48px!important} /* (room both sides for the close X, so the title sits in the middle) */
 .kit>h3:first-of-type+p.note{text-align:center}
+/* the stat bars in two stacks of three (top to bottom): warmth, armour, health on the left; stamina, water, food on the right
+   (conditions above them) */
+body:not(.touch) .stats,body.touch .hot .stats{grid-template-columns:repeat(2,1fr)!important}
+.stats .cond{grid-row:1}.stats .tp{grid-column:1;grid-row:2}.stats .ar{grid-column:1;grid-row:3}.stats .hp{grid-column:1;grid-row:4}.stats .st{grid-column:2;grid-row:2}.stats .wt{grid-column:2;grid-row:3}.stats .fd{grid-column:2;grid-row:4}
 </style></head><body>
 <script>
 // never zoom on phones, whatever is tapped. Browsers (iPhones especially) ignore user-scalable=no, so: a second tap within 350 ms is
@@ -7620,16 +7626,8 @@ function initPicEd(){const pal=$('#picPal');pal.innerHTML=PAL.map((c,i)=>`<b dat
        const draw=()=>{bar.innerHTML=L.map(([k,n])=>`<button type="button" role="tab" data-sub="${k}" title="${n}" aria-label="${n}"><img alt=""></button>`).join('');
          for(const b of bar.children)b.onclick=()=>{cur[t]=b.dataset.sub;window.stTab(t)};bar.style.pointerEvents='';apply()};
        if(t===prev){draw();return}
-       // another tab: the old row slides back in under its tab, then the new row comes out from under this one
-       snakeTab=t;const g=++snakeGen;apply();
-       if(bar.children.length&&!noMotion()){bar.style.pointerEvents='none';subSlide(prev,false).then(()=>{if(g!==snakeGen)return;draw();subSlide(t,true)})}else{draw();subSlide(t,true)}};
-     // the sub-tab row moves as one piece, straight up into the tab bar and straight back down out of it
-     let snakeTab='main',snakeGen=0;const noMotion=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-     const subSlide=(t,out)=>{const tb=tabs.find(b=>b.dataset.tab===t),bs=[...bar.children];if(!tb||!bs.length||noMotion())return Promise.resolve();
-       const T=tb.getBoundingClientRect(),R=bs.map(b=>b.getBoundingClientRect()),gl=Math.min(...R.map(r=>r.left)),gr=Math.max(...R.map(r=>r.right)),
-         dx=0,dy=T.top+(T.height-R[0].height)/2-R[0].top,len=Math.abs(dx)+Math.abs(dy),dur=Math.max(160,len/.5),k=Math.min(.99,Math.abs(dy)/Math.max(1,len));
-       const A=[{transform:`translate(${dx}px,${dy}px)`},{transform:`translate(${dx}px,0)`,offset:k},{transform:'translate(0,0)'}];if(!out)A.reverse().forEach((f,i)=>{if(i===1)f.offset=1-k});
-       const an=bs.map(b=>b.animate(A,{duration:dur,easing:'ease-in-out',fill:out?'backwards':'forwards'}));return Promise.all(an.map(a=>a.finished.catch(()=>{})))};
+       snakeTab=t;++snakeGen;draw()};
+     let snakeTab='main',snakeGen=0; // (no animation: a tab's sub-tabs just appear)
      window.homeSub=k=>{cur.main=k;window.stTab('main')};window.stTab('main')}
     // the tabs are pixel icons: a house, a gear, a person (12x12, scaled up with crisp pixels)
     const ICO={main:['     ##     ','    ####    ','   ######   ','  ########  ',' ########## ','  ########  ','  ########  ','  ###  ###  ','  ###  ###  ','  ###  ###  ','  ###  ###  ','            '],
@@ -10144,7 +10142,7 @@ const LEGAL={terms:['Terms',`<p>Dead Ground is a free game you play in your brow
 <h4>No ads or tracking</h4><p>The game has no adverts and no tracking of its own.</p>`]};
 {const d=$('#legalDlg'),close=()=>d.classList.add('hidden');$('#lgX').onclick=close;d.onclick=ev=>{if(ev.target===d)close()};
   addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!d.classList.contains('hidden')){ev.stopImmediatePropagation();close()}},true);
-  document.querySelectorAll('#stFoot [data-legal]').forEach(a=>a.onclick=ev=>{ev.preventDefault();const L=LEGAL[a.dataset.legal];$('#lgTitle').textContent=L[0];$('#lgBody').innerHTML=L[1];d.classList.remove('hidden');d.querySelector('.kit').scrollTop=0});
+  document.querySelectorAll('#stFoot [data-legal]').forEach(a=>a.onclick=ev=>{ev.preventDefault();const L=LEGAL[a.dataset.legal];$('#lgTitle').textContent=L[0];$('#lgBody').innerHTML=L[1];d.classList.remove('hidden');const sc=d.querySelector('.dlgBody')||d.querySelector('.kit');sc.scrollTop=0});
   $('#footBug').onclick=ev=>{ev.preventDefault();window.stTab('set');document.querySelector('#stSub [data-sub=bug]')?.click()};
   $('#footVer').textContent=typeof GAME_VER!=='undefined'?GAME_VER:''}
 // Quick play: a completely random world, started straight away (solo): random type, mode, seed, name, colour, background, season and
@@ -10167,7 +10165,8 @@ function quickPlay(){const m=slotMeta(),pick=a=>a[Math.floor(Math.random()*a.len
  for(const[id,closeSel]of POP){const k=document.querySelector(`#${id}>.kit`);if(!k||k.querySelector(':scope>.dlgBar'))continue;
    const h=k.querySelector(':scope>h1,:scope>h2,:scope>h3');let x=k.querySelector(':scope>.dlgX');
    if(!x){x=document.createElement('button');x.type='button';x.className='dlgX';x.title=x.ariaLabel='Close';x.onclick=()=>{const c=k.querySelector(closeSel)||document.querySelector(closeSel);if(c)c.click()}}
-   const bar=document.createElement('div');bar.className='dlgBar';bar.append(document.createElement('span'));if(h)bar.append(h);else bar.append(document.createElement('span'));bar.append(x);k.prepend(bar)}}
+   const bar=document.createElement('div');bar.className='dlgBar';bar.append(document.createElement('span'));if(h)bar.append(h);else bar.append(document.createElement('span'));bar.append(x);
+   const body=document.createElement('div');body.className='dlgBody';body.append(...k.childNodes);k.append(bar,body);k.classList.add('hasBar')}}
 async function loadCode(code){
   lsShow('Loading your save');let st;try{st=await decodeSave(code)}catch(e){lsHide();setMsg(e.message);return}
   const m=slotMeta();WORLD.slot=selSlot;WORLD.realSeason=st.rs===0?false:true;if(m[selSlot-1]&&!confirm(`Load this code into slot ${selSlot}? It replaces the world saved there.`)){lsHide();return}loadState(st)}
