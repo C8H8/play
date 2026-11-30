@@ -531,6 +531,11 @@ body:not(.touch) .stats .arm,body:not(.touch) .stats .cond{grid-column:1/-1;text
 .screen h2[style*="--rust"],.kit h2[style*="--rust"]{color:var(--rust)!important;text-shadow:3px 3px 0 #3a0d07}
 #start .note,.screen .note,.kit .note{font-size:14px!important;line-height:19px!important;color:var(--dim)}
 #start label,.screen label{color:var(--ink)}
+/* the little bar along the bottom of the start screen: copyright, Terms, Privacy, Report a bug, version */
+#stFoot{position:fixed;left:0;right:0;bottom:0;z-index:27;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 14px;padding:5px 10px calc(5px + env(safe-area-inset-bottom));background:#2b2720;box-shadow:0 -2px 0 var(--btn-edge);font:13px/1.3 DGPixel,'Pixelify Sans',monospace;color:var(--dim)}
+#stFoot a{color:var(--dim);text-decoration:none}#stFoot a:hover{color:var(--lit);text-decoration:underline}#start.uiOff #stFoot{display:none}
+#start{padding-bottom:44px!important}
+.lgBody{font-size:15px;line-height:21px;color:var(--ink)}.lgBody h4{margin:14px 0 4px;color:var(--lit);font-weight:normal}.lgBody p{margin:0 0 8px}
 /* the world list: a frame three worlds tall that scrolls, with a tab of buttons (New world, Load a save) hanging off its left side */
 #wFrame{display:flex;align-items:flex-start;margin:12px 0 0}
 #wSide{flex:none;display:flex;flex-direction:column;gap:6px;padding:6px;margin-top:10px;background:#2b2720;border:2px solid var(--btn-edge);border-right:0}
@@ -607,6 +612,7 @@ button.icoBtn img{width:28px;height:28px;image-rendering:pixelated;display:block
     <h3 style="margin:10px 0 4px">Players online now</h3><div id="lobbyL" class="note">—</div>
 </div>
 <div id="coinBadge" title="Coins" aria-label="Coins"><img id="coinIco" alt=""><b id="coinN">0</b></div>
+<div id="stFoot"><span><b style="font:bold 13px system-ui,sans-serif">©</b> 2026 Dead Ground</span><a href="#" data-legal="terms">Terms</a><a href="#" data-legal="privacy">Privacy</a><a href="#" id="footBug">Report a bug</a><span id="footVer"></span></div>
 <div id="stTabs" role="tablist"><button id="hideUi" type="button" title="Hide UI" aria-label="Hide UI" aria-pressed="false"><img alt=""></button><button type="button" role="tab" data-tab="main" class="on" title="Home" aria-label="Home"><img alt=""></button><button type="button" role="tab" data-tab="login" title="Profile" aria-label="Profile"><img alt=""></button><button type="button" role="tab" data-tab="set" title="Settings" aria-label="Settings"><img alt=""></button></div>
 <div class="kit hidden" id="stSet"><h1>Settings</h1><div id="stSetRows" style="display:flex;flex-direction:column;gap:12px"></div>
   <h2 style="margin:28px 0 8px">Report a bug</h2><textarea id="bugTxt" rows="4" placeholder="What happened, and what were you doing when it did?" style="width:100%;box-sizing:border-box"></textarea>
@@ -798,6 +804,10 @@ button.icoBtn img{width:28px;height:28px;image-rendering:pixelated;display:block
   <textarea id="svCode" readonly rows="4" style="width:100%;box-sizing:border-box;font:12px/1.4 ui-monospace,monospace;word-break:break-all;resize:none"></textarea>
   <div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap"><button class="go" id="svCopy" type="button">Copy code</button><button id="svFile" type="button">Download file</button></div>
   <p id="svMsg" class="note" style="margin:8px 0 0"></p>
+</div></div>
+<div id="legalDlg" class="hidden" style="position:fixed;inset:0;z-index:63;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)"><div class="kit" style="position:relative;max-width:520px;width:92%;max-height:86vh;overflow-y:auto;box-sizing:border-box">
+  <button class="dlgX" id="lgX" type="button" aria-label="Close" title="Close"></button>
+  <h3 id="lgTitle" style="margin:0 0 12px"></h3><div id="lgBody" class="lgBody"></div>
 </div></div>
 <div id="newDlg" class="hidden" style="position:fixed;inset:0;z-index:61;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55)"><div class="kit" style="position:relative;max-width:520px;width:92%;max-height:92vh;overflow-y:auto;overflow-x:hidden;box-sizing:border-box">
   <button class="dlgX" id="nwX" type="button" aria-label="Close" title="Close"></button>
@@ -10105,6 +10115,25 @@ async function saveDlg(n){const d=$('#saveDlg'),code=await slotCode(n);if(!code)
   $('#svCopy').onclick=async()=>{let ok=false;try{await navigator.clipboard.writeText(code);ok=true}catch(e){try{const t=$('#svCode');t.select();ok=document.execCommand('copy')}catch(_){}}$('#svMsg').textContent=ok?'Copied.':'Select the code and copy it.'};
   $('#svFile').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([code],{type:'text/plain'}));a.href=u;a.download=(slotName(n).replace(/[^\w -]+/g,'').trim()||'world')+'.dgsave.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);$('#svMsg').textContent='Saved as a file.'}}
 addEventListener('keydown',ev=>{const d=$('#saveDlg');if(ev.key==='Escape'&&d&&!d.classList.contains('hidden')){ev.stopImmediatePropagation();d.classList.add('hidden')}},true);
+// the footer's Terms and Privacy: plain summaries of how this game actually works
+const LEGAL={terms:['Terms',`<p>Dead Ground is a free game you play in your browser. By playing it you agree to these terms.</p>
+<h4>Playing</h4><p>Play fair and be decent to other players. Don't try to break, overload or cheat the game's online parts, or use them to harass anyone.</p>
+<h4>Your worlds</h4><p>Your worlds are saved in this browser. Clearing your browser's data deletes them, so use Save on a world to keep a copy of its code.</p>
+<h4>Coins</h4><p>Coins and the items you buy with them only exist inside the game. They have no money value and can't be traded or cashed out.</p>
+<h4>No warranty</h4><p>The game is provided as it is, without any promise that it will always work or keep your saves safe.</p>
+<h4>Changes</h4><p>These terms can change as the game changes. The version you see here is the one that applies.</p>`],
+  privacy:['Privacy',`<p>Dead Ground keeps as little about you as it can.</p>
+<h4>Saved on your device</h4><p>Your worlds, settings, coins, achievements and avatar are stored in this browser only.</p>
+<h4>Signing in</h4><p>If sign-in is switched on and you use it, your email address or Google account is used to sign you in, and your profile is stored with the sign-in service.</p>
+<h4>Bug reports</h4><p>Report a bug opens a report on GitHub with the game version, browser, screen size and the world you're in. Nothing is sent until you press Submit there.</p>
+<h4>Online play</h4><p>When online play is available, your player name and picture are shown to other players.</p>
+<h4>Other services</h4><p>The page loads its fonts from Google Fonts and its 3D engine from cdnjs (Cloudflare). Like any website, they see your IP address when they send those files.</p>
+<h4>No ads or tracking</h4><p>The game has no adverts and no tracking of its own.</p>`]};
+{const d=$('#legalDlg'),close=()=>d.classList.add('hidden');$('#lgX').onclick=close;d.onclick=ev=>{if(ev.target===d)close()};
+  addEventListener('keydown',ev=>{if(ev.key==='Escape'&&!d.classList.contains('hidden')){ev.stopImmediatePropagation();close()}},true);
+  document.querySelectorAll('#stFoot [data-legal]').forEach(a=>a.onclick=ev=>{ev.preventDefault();const L=LEGAL[a.dataset.legal];$('#lgTitle').textContent=L[0];$('#lgBody').innerHTML=L[1];d.classList.remove('hidden');d.querySelector('.kit').scrollTop=0});
+  $('#footBug').onclick=ev=>{ev.preventDefault();window.stTab('set');document.querySelector('#stSub [data-sub=bug]')?.click()};
+  $('#footVer').textContent=typeof GAME_VER!=='undefined'?GAME_VER:''}
 async function loadCode(code){
   lsShow('Loading your save');let st;try{st=await decodeSave(code)}catch(e){lsHide();setMsg(e.message);return}
   const m=slotMeta();WORLD.slot=selSlot;WORLD.realSeason=st.rs===0?false:true;if(m[selSlot-1]&&!confirm(`Load this code into slot ${selSlot}? It replaces the world saved there.`)){lsHide();return}loadState(st)}
