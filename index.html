@@ -8973,16 +8973,22 @@ function pfPass(x,y,z,brk){const v=get(x,y,z);if(v===0||v===255||v===B.LADDER)re
 // can an NPC stand with their feet in block y of this column? (4 blocks of room: they're 1.8 m tall, blocks are 0.5 m)
 function pfStand(x,y,z,brk){let c=0;for(let k=0;k<4;k++){const q=pfPass(x,y+k,z,brk);if(!q)return 0;c=Math.max(c,q)}const u=get(x,y-1,z);
   const sw=get(x,y,z)===255||get(x,y+1,z)===255,lad=get(x,y,z)===B.LADDER||get(x,y+1,z)===B.LADDER;if(!(sw||lad||u!==0&&u!==255&&solid(x,y-1,z)))return 0;return sw?c*3:lad?c*1.5:c}
-function npcFindPath(n,tx,tz,brk){const sx=vc(n.pos.x),sz=vc(n.pos.z);let sy=vc(n.pos.y+.05);if(!pfStand(sx,sy,sz,brk)){if(pfStand(sx,sy+1,sz,brk))sy++;else if(pfStand(sx,sy-1,sz,brk))sy--}
+// how close to a wall a standing spot is: 0 = something solid right beside it at body height, 1 = a block's gap, 2 = clear
+function pfClear(x,y,z){const hit=(r)=>{for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){if(Math.max(Math.abs(dx),Math.abs(dz))!==r)continue;for(let k=1;k<=3;k++){const v=get(x+dx,y+k,z+dz);if(v!==0&&v!==255&&v!==B.DOOR&&v!==B.LADDER&&solid(x+dx,y+k,z+dz))return true}}return false};
+  return hit(1)?0:hit(2)?1:2}
+function npcFindPath(n,tx,tz,brk){let sx=vc(n.pos.x),sz=vc(n.pos.z),sy=vc(n.pos.y+.05);
+  // start from a proper standing square: theirs, or the nearest one round them (half in a wall or on a slab, theirs may not count)
+  if(!pfStand(sx,sy,sz,brk)){let f=null,fd=1e9;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const dy of[0,1,-1,2,-2]){if(!pfStand(sx+dx,sy+dy,sz+dz,brk))continue;
+      const d=Math.hypot((sx+dx+.5)*VS-n.pos.x,(sz+dz+.5)*VS-n.pos.z)+Math.abs(dy)*.3;if(d<fd){fd=d;f=[sx+dx,sy+dy,sz+dz]}}if(f){sx=f[0];sy=f[1];sz=f[2]}}
   const gx=vc(tx),gz=vc(tz),K=(x,y,z)=>((x-sx+64)*128+(z-sz+64))*512+y,h=(x,z)=>{const a=Math.abs(x-gx),b=Math.abs(z-gz);return Math.max(a,b)+.41*Math.min(a,b)};
-  const open=[[h(sx,sz),0,sx,sy,sz,-1]],came=new Map(),gs=new Map([[K(sx,sy,sz),0]]),SM=new Map(),st=(x,y,z)=>{const k=K(x,y,z);let v=SM.get(k);if(v===undefined){v=pfStand(x,y,z,brk);SM.set(k,v)}return v};let best=null,bh=1e9,it=0;
+  const open=[[h(sx,sz),0,sx,sy,sz,-1]],came=new Map(),gs=new Map([[K(sx,sy,sz),0]]),SM=new Map(),st=(x,y,z)=>{const k=K(x,y,z);let v=SM.get(k);if(v===undefined){v=pfStand(x,y,z,brk);if(v){const c=pfClear(x,y,z);v+=c===0?2.6:c===1?.7:0}SM.set(k,v)}return v}; // (+ keeping clear of walls: hugging one costs extra, so paths run down the middle and only squeeze past them through doorways)let best=null,bh=1e9,it=0;
   while(open.length&&it++<2600){const cur=hpPop(open);
     const[,g,x,y,z]=cur,ck=K(x,y,z);if(came.has(ck))continue;came.set(ck,cur[5]);const hh=h(x,z);if(hh<bh){bh=hh;best=ck}if(Math.abs(x-gx)<=1&&Math.abs(z-gz)<=1){best=ck;break}
     const push=(nx,ny,nz,c)=>{if(Math.abs(nx-sx)>40||Math.abs(nz-sz)>40)return;const k=K(nx,ny,nz);if(came.has(k))return;const ng=g+c;if(ng>=(gs.get(k)??1e9))return;gs.set(k,ng);hpPush(open,[ng+h(nx,nz),ng,nx,ny,nz,ck])};
     // up and down a ladder, or swimming
     for(const dy of[1,-1]){const ny=y+dy;if((get(x,y,z)===B.LADDER||get(x,ny,z)===B.LADDER||get(x,y,z)===255||get(x,ny,z)===255)){const c=st(x,ny,z);if(c)push(x,ny,z,c)}}
     for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const nx=x+dx,nz=z+dz,diag=dx&&dz;
-      if(diag&&!(st(x+dx,y,z)&&st(x,y,z+dz)))continue;const base=diag?1.41:1;
+      if(diag&&!(pfStand(x+dx,y,z,brk)&&pfStand(x,y,z+dz,brk)))continue;const base=diag?1.41:1;
       for(const dy of[0,1,2,-1,-2,-3]){const ny=y+dy;if(dy>0){let room=true;for(let k=4;k<4+dy;k++)if(!pfPass(x,y+k,z,brk)){room=false;break}if(!room)continue}
         const c=st(nx,ny,nz);if(!c)continue;push(nx,ny,nz,base*c+(dy>0?dy*.8:dy<0?-dy*.3:0));break}}}
   if(best==null)return null;const L=[];for(let k=best;k!==-1&&k!=null;k=came.get(k)){const y=k%512,r=(k-y)/512,zz=r%128,xx=(r-zz)/128;L.push([xx+sx-64,y,zz+sz-64])}L.reverse();return L.length>1?L:null}
@@ -9527,7 +9533,7 @@ function npcFlee(n,z,dt){const b=n.bld,inN=b&&bIn(b,n.pos.x,n.pos.z),inZ=b&&bIn(
   if(!P||n.fleeRT<=0||Math.hypot(P.x-n.pos.x,P.z-n.pos.z)<1.5||Math.hypot(P.x-z.pos.x,P.z-z.pos.z)<6){n.fleeRT=2.5;n.fleeP=null;
     if(b&&!inZ&&Math.hypot(n.home.x-n.pos.x,n.home.z-n.pos.z)<28&&Math.hypot(n.home.x-z.pos.x,n.home.z-z.pos.z)>3)n.fleeP={x:n.home.x,z:n.home.z};
     else{const ax=n.pos.x-z.pos.x,az=n.pos.z-z.pos.z,a0=Math.atan2(az,ax),fy=vc(n.pos.y+.05);let best=null,bs=-1e9;
-      for(let i=0;i<12;i++){const a=a0+R(-1.2,1.2),r=R(9,16),x=n.pos.x+Math.cos(a)*r,zz=n.pos.z+Math.sin(a)*r,vx=vc(x),vz=vc(zz);let ok=false;for(const dy of[0,1,-1,2,-2])if(pfStand(vx,fy+dy,vz,false)){ok=true;break}if(!ok)continue;
+      for(let i=0;i<12;i++){const a=a0+R(-1.2,1.2),r=R(9,16),x=n.pos.x+Math.cos(a)*r,zz=n.pos.z+Math.sin(a)*r,vx=vc(x),vz=vc(zz);let ok=false;for(const dy of[0,1,-1,2,-2])if(pfStand(vx,fy+dy,vz,false)&&pfClear(vx,fy+dy,vz)>0){ok=true;break}if(!ok)continue;
         const sc=Math.hypot(x-z.pos.x,zz-z.pos.z)-(n.kid&&darkAt(x,n.pos.y+1,zz)?6:0);if(sc>bs){bs=sc;best={x:(vx+.5)*VS,z:(vz+.5)*VS}}}
       n.fleeP=best}}
   const T=n.fleeP;if(!T){const dx=n.pos.x-z.pos.x,dz=n.pos.z-z.pos.z,l=Math.hypot(dx,dz)||1;return[dx/l,dz/l,n.kid?3.4:3]}
@@ -9535,6 +9541,7 @@ function npcFlee(n,z,dt){const b=n.bld,inN=b&&bIn(b,n.pos.x,n.pos.z),inZ=b&&bIn(
 function npcWanderPt(n,rad,c){const h=c||n.home,fy=vc(n.pos.y+.05);for(let t=0;t<12;t++){const a=rng()*6.283,r=R(rad*.35,rad),x=h.x+Math.cos(a)*r,z=h.z+Math.sin(a)*r,vx=vc(x),vz=vc(z);
     if(n.bld&&bIn(n.bld,n.pos.x,n.pos.z)!==bIn(n.bld,x,z))continue; // (stay on the same side of their own walls)
     for(const dy of[0,1,-1,2,-2])if(pfStand(vx,fy+dy,vz,false)===1){if(n.kid&&darkAt((vx+.5)*VS,(fy+dy+2)*VS,(vz+.5)*VS))break; // (kids won't pick somewhere dark)
+      if(pfClear(vx,fy+dy,vz)<(t<8?2:1))break; // (not up against a wall)
       return{x:(vx+.5)*VS,z:(vz+.5)*VS}}}return null}
 // a stop: a few seconds, sometimes a long while
 const npcStop=()=>rng()<.2?R(14,25):R(3,11);
@@ -9550,7 +9557,8 @@ function npcAvoidSide(n){const s=Math.hypot(n.vel.x,n.vel.z)||1,a0=Math.atan2(n.
 function npcBump(n,tp,tz){const s=Math.hypot(n.vel.x,n.vel.z)||1,ax=vc(n.pos.x+n.vel.x/s*.55),az=vc(n.pos.z+n.vel.z/s*.55),fy=vc(n.pos.y+.05);
   const ledge=solid(ax,fy,az)&&solid(ax,fy+1,az)&&!solid(ax,fy+2,az)&&!solid(ax,fy+3,az)&&!solid(ax,fy+4,az)&&!solid(ax,fy+5,az)&&!solid(vc(n.pos.x),fy+4,vc(n.pos.z))&&!solid(vc(n.pos.x),fy+5,vc(n.pos.z));
   if(ledge&&(n.jumpCd||0)<=0){n.vel.y=7.6;n.jumpCd=.9;return}
-  n.avoidS=npcAvoidSide(n);n.avoidT=.75;if(!tp&&!tz&&(n.bumps=(n.bumps|0)+1)>4){n.bumps=0;n.wTgt=null;n.wT=R(2,4)}}
+  n.avoidS=npcAvoidSide(n);n.avoidT=.75;if(!tp&&!tz&&(n.bumps=(n.bumps|0)+1)>4){n.bumps=0;n.wTgt=null;n.wT=R(2,4);n.walkTo=null;
+    if(n.st==='raid'){n.raid=null;n.st='return'}else if(n.st==='forage'){if(n.tgt&&n.tgt.c)n.tgt.c.claim=null;n.tgt=null}}} // (keeps walking into walls: give that up and pick something else)
 const TRC=[];function npcTracer(n,x,y,z){const a=new V3(n.pos.x+Math.sin(n.g.rotation.y)*.5,n.pos.y+1.35,n.pos.z+Math.cos(n.g.rotation.y)*.5),b=new V3(x,y,z);
   let T=TRC.find(t=>t.life<=0);if(!T){if(TRC.length>=12)return;const g=new THREE.BufferGeometry().setFromPoints([a,b]),m=new THREE.LineBasicMaterial({color:0xffe9a8,transparent:true,opacity:.9,depthWrite:false});T={l:new THREE.Line(g,m),life:0};T.l.renderOrder=5;T.l.frustumCulled=false;scene.add(T.l);TRC.push(T)}
   T.l.geometry.setFromPoints([a,b]);T.l.geometry.attributes.position.needsUpdate=true;T.life=.09;T.l.visible=true;T.l.material.opacity=.9}
@@ -9743,7 +9751,10 @@ function updateNPC(n,dt,night){
   if(!(tp||tz&&!n.hiding||tf||n.car||n.st==='sleep'||n.lie>.5||n.dodgeT>0||n.investigate||am||n.shelter)){const want=Math.hypot(wx,wz)*sp,talking=n.talkT>0;
     if(n.restP>0){n.restP-=dt;wx=wz=0;if(!face)face=npcLookAbout(n,dt)}
     else if(n.walkTo&&!talking){const r=npcSteer(n,n.walkTo.x,n.walkTo.z);n.walkToT-=dt;if(r[2]<.9||n.walkToT<=0){n.walkTo=null;n.restP=R(3,7)}else{wx=r[0];wz=r[1];sp=n.kid?1.1:1.25;face=null}}
-    else if(want<.2){n.moveT=0;if(!talking)n.stillT=(n.stillT||0)+dt;if(n.stillT>(n.stillMax||(n.stillMax=R(5,12)))){n.stillT=0;n.stillMax=R(5,12);const P=npcWanderPt(n,n.hiding||n.bld&&bIn(n.bld,n.pos.x,n.pos.z)?3:6,n.pos);if(P){n.walkTo=P;n.walkToT=12}}}
+    else if(want<.2){n.moveT=0;if(!talking)n.stillT=(n.stillT||0)+dt;
+      // standing right up against a wall: step out into the open after a moment
+      n.tightT=(n.tightT||0)-dt;if(n.tightT<=0){n.tightT=.7;n.tight=pfClear(vc(n.pos.x),vc(n.pos.y+.05),vc(n.pos.z))===0}
+      if(n.stillT>(n.tight?1.5:(n.stillMax||(n.stillMax=R(5,12))))){n.stillT=0;n.stillMax=R(5,12);const P=npcWanderPt(n,n.tight?2.5:n.hiding||n.bld&&bIn(n.bld,n.pos.x,n.pos.z)?3:6,n.pos);if(P){n.walkTo=P;n.walkToT=n.tight?5:12}}}
     else{n.stillT=0;n.moveT=(n.moveT||0)+dt;if(n.moveT>(n.moveMax||(n.moveMax=R(12,25)))){n.moveT=0;n.moveMax=R(12,25);n.restP=R(2,5)}}}
   else{n.walkTo=null;n.restP=0;n.stillT=0}
   if(n.avoidT>0){n.avoidT-=dt;const m=Math.hypot(wx,wz);if(m>.05){const a=Math.atan2(wz,wx)+n.avoidS*1.1;wx=Math.cos(a)*m;wz=Math.sin(a)*m}}
