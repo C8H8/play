@@ -9446,14 +9446,24 @@ const NPC_TRUNKS=new Set([B.LOG,...WOODS.map(w=>w.log)]);
 // a tree trunk near them: searched around where they are now (and, failing that, around home), from a little below their feet to
 // well above (trees stand on bumps and slopes), counting chipped and damaged trunk blocks as trunk too
 const isTrunkB=b=>NPC_TRUNKS.has(b)||(BASE_OF[b]!=null&&NPC_TRUNKS.has(BASE_OF[b]));
+// a real tree, not somebody's build (a log wall, a cabin, a stump left from felling): its trunk stands on natural ground and has a
+// crown (leaves or branches) round the top
+const RT_C=new Map();let RT_BUILT=null;
+function realTree(x,y,z){const k=x+','+z,c=RT_C.get(k),now=performance.now();if(c&&now-c.t<15000)return c.ok;
+  if(!RT_BUILT)RT_BUILT=new Set([B.PLANK,B.BRICK,B.CONC,B.ASPH,B.METAL,B.WALL,B.FURN,B.TILEF,B.ROOF,B.GLASS,B.FRAME,B.DOOR,B.BED,B.LADDER,...WOODS.map(w=>w.plank)]);
+  let ok=false;{let y0=y;while(y0>y-30&&isTrunkB(get(x,y0-1,z)))y0--;const g=get(x,y0-1,z);let y1=y;while(y1<y+40&&isTrunkB(get(x,y1+1,z)))y1++;
+    if(g&&!RT_BUILT.has(g)&&!isBranchB(g)&&!LEAFB.has(g)&&y1-y0>=2){let cr=0;for(let dx=-4;dx<=4&&cr<3;dx++)for(let dz=-4;dz<=4&&cr<3;dz++)for(let dy=-3;dy<=6;dy++){const q=get(x+dx,y1+dy,z+dz);if(LEAFB.has(q)||isBranchB(q)){cr++;if(cr>=3)break}}const cap=get(x,y1+1,z);ok=cr>=3||y1-y0>=5&&cap&&!RT_BUILT.has(cap)&&!isTrunkB(cap)}} /* (a crown: leaves or branches round the top; or a tall dead tree with its natural top) */
+  RT_C.set(k,{ok,t:now});return ok}
+// a branch on a real tree: some trunk within reach of it that is one
+function realBranch(x,y,z){for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)for(let dy=-5;dy<=1;dy++)if(isTrunkB(get(x+dx,y+dy,z+dz)))return realTree(x+dx,y+dy,z+dz);return false}
 function nearTrunk(n,r,skip,tall){for(const C of[n.pos,n.home]){const cx=vc(C.x),cz=vc(C.z),fy=vc(n.pos.y+.05),y0=tall?fy-16:fy-4,y1=tall?fy+24:fy+8;let best=null,bd=1e9;
     for(let x=cx-r;x<=cx+r;x++)for(let z=cz-r;z<=cz+r;z++){const d=(x-cx)**2+(z-cz)**2;if(d>=bd||d>r*r)continue;if(skip&&skip.has(x+','+z))continue;
-      for(let y=y0;y<=y1;y++)if(isTrunkB(get(x,y,z))){bd=d;best=[x,y,z];break}}
+      for(let y=y0;y<=y1;y++)if(isTrunkB(get(x,y,z))){if(realTree(x,y,z)){bd=d;best=[x,y,z]}break}}
     if(best)return best}return null}
 // a branch within reach: low enough to cut from the ground (up to about 2.5 m above their feet)
 const isBranchB=b=>b>=225&&b<255; // (branch blocks, as blockName counts them)
 function nearBranch(n,r,skip){const cx=vc(n.pos.x),cz=vc(n.pos.z),fy=vc(n.pos.y+.05);let best=null,bd=1e9;for(let x=cx-r;x<=cx+r;x++)for(let z=cz-r;z<=cz+r;z++){const d=(x-cx)**2+(z-cz)**2;if(d>=bd||d>r*r)continue;if(skip&&skip.has(x+','+z))continue;
-    for(let y=fy;y<=fy+5;y++)if(isBranchB(get(x,y,z))){bd=d;best=[x,y,z];break}}return best}
+    for(let y=fy;y<=fy+5;y++)if(isBranchB(get(x,y,z))){if(realBranch(x,y,z)){bd=d;best=[x,y,z]}break}}return best}
 // the blocks of one tree: its trunk, branches and leaves, joined up from a trunk block (kept to the tree's own space)
 function treeBlocks(x0,y0,z0){const S_=new Set(),out=[],st=[[x0,y0,z0]];while(st.length&&out.length<900){const[x,y,z]=st.pop(),k=x+','+y+','+z;if(S_.has(k))continue;S_.add(k);
     if(Math.abs(x-x0)>7||Math.abs(z-z0)>7||y<y0-3||y>y0+34)continue;const b=get(x,y,z);if(!(isTrunkB(b)||isBranchB(b)||LEAFB.has(b)))continue;out.push([x,y,z,b]);
@@ -9545,11 +9555,11 @@ function npcChore(n,dt){if(!n.chore||n.chore!=='wood')return null;if(clockT<(n.c
     if(C.goT>18){for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++)C.skip.add((x+a)+','+(z+b)); // (the whole trunk, however thick)
       if(rng()<.5)npcSay(n,pick(["Can't get to that one. Another tree, then.","No way through there. Next tree."]),2.5);C.ph='find';return[0,0,0]}
     if(d>2.6){const r=npcSteer(n,tx,tz,false,(y+.5)*VS);return[r[0],r[1],1.8]}C.ph='chop';C.ct=0;C.fell=!C.br&&rng()<.45;if(C.fell&&rng()<.6)npcSay(n,pick(["This whole tree's coming down.","Stand back."]),2.5)}
-  if(C.ph==='chop'){const[x,y,z]=C.tr;C.ct+=dt;n.hammer=.6;if((C.kt=(C.kt||0)-dt)<=0){C.kt=.55;try{burst(new V3((x+.5)*VS,(y+.5)*VS,(z+.5)*VS),3,1.5,[.45,.32,.18],.6);if(players.some(p=>p.pos.distanceTo(n.pos)<35))playAt(n.pos,()=>sNoise(.08,260,.45))}catch(e){}}
+  if(C.ph==='chop'){const[x,y,z]=C.tr;if(C.br?!isBranchB(get(x,y,z)):!isTrunkB(get(x,y,z))){C.skip.add(x+','+z);C.ph='find';return[0,0,0]} /* (gone: someone else got it) */C.ct+=dt;n.hammer=.6;if((C.kt=(C.kt||0)-dt)<=0){C.kt=.55;try{burst(new V3((x+.5)*VS,(y+.5)*VS,(z+.5)*VS),3,1.5,[.45,.32,.18],.6);if(players.some(p=>p.pos.distanceTo(n.pos)<35))playAt(n.pos,()=>sNoise(.08,260,.45))}catch(e){}}
     if(C.ct>(C.br?2.5:C.fell?6:4.5)){if(C.br&&isBranchB(get(x,y,z))){setBlockSoon(x,y,z,0);try{burst(new V3((x+.5)*VS,(y+.5)*VS,(z+.5)*VS),10,2.5,[.4,.3,.16],1)}catch(e){}} // (a branch comes right off)
       else if(!C.br){const T=treeBlocks(x,y,z),brs=T.filter(q=>isBranchB(q[3]));
         // either the whole tree comes down (trunk, branches and leaves), or a few branches are cut off it
-        if(C.fell||brs.length===0){const F=fellTree(n,x,y,z);npcSay(n,"Timber!",2.5);if(F){C.F=F;C.ph='fall';C.haul=0;return[0,0,0,{x:(x+.5)*VS,z:(z+.5)*VS}]}C.haul=4}
+        if(C.fell||brs.length===0){const F=fellTree(n,x,y,z);npcSay(n,"Timber!",2.5);if(F){C.F=F;C.ph='fall';C.haul=0;return[0,0,0,{x:(x+.5)*VS,z:(z+.5)*VS}]}C.skip.add(x+','+z);C.ph='find';RT_C.delete(x+','+z);return[0,0,0]}
         else{brs.sort((a,b)=>Math.hypot(a[0]-x,a[2]-z)+Math.abs(a[1]-n.pos.y/VS)-Math.hypot(b[0]-x,b[2]-z)-Math.abs(b[1]-n.pos.y/VS));const k=Math.min(brs.length,RI(2,4));for(let i=0;i<k;i++){const[a,b2,c]=brs[i];setBlockSoon(a,b2,c,0);try{burst(new V3((a+.5)*VS,(b2+.5)*VS,(c+.5)*VS),8,2,[.4,.3,.16],1)}catch(e){}}C.haul=1+k}}
       C.ph='back';n.sack.visible=true}return[0,0,0,{x:(x+.5)*VS,z:(z+.5)*VS}]}
   // watching it come down (stepping well clear first), then working along the trunk where it lies
@@ -10036,7 +10046,8 @@ function npcFreeAt(n,x,z,hw,h){const y=n.pos.y;if(!hit(x,y,z,hw,h))return 1;if(g
 function npcCarAt(x,z,y){for(const v of vehicles){if(v.driver||!v.L)continue;const dx=x-v.pos.x,dz=z-v.pos.z;if(dx*dx+dz*dz>(v.L*.6+1.5)**2)continue;const c=Math.cos(v.yaw),sn=Math.sin(v.yaw),lx=dx*c-dz*sn,lz=dx*sn+dz*c;
     if(Math.abs(lx)<v.Wd/2+.35&&Math.abs(lz)<v.L/2+.35&&y<v.pos.y+(v.VH||1.5)-.3&&y+1.7>v.pos.y-.6)return true}return false}
 function npcProbe(n,wx,wz){const m=Math.hypot(wx,wz);if(n.sqz>0)return[wx,wz,0];if(m<.05||!n.grounded||n.swimming||n.climb)return[wx,wz,0];const hw=n.kid||n.sqz>0?.2:.3,h=n.prone?.6:n.kid?1.1:1.8,ux=wx/m,uz=wz/m;
-  const ok=(ax,az)=>{let jump=0;for(const L of[.35,.65]){const f=npcFreeAt(n,n.pos.x+ax*L,n.pos.z+az*L,hw,h);if(!f||f===2&&!n.pathJump)return 0;if(f===2)jump=1;if(npcCarAt(n.pos.x+ax*L,n.pos.z+az*L,n.pos.y))return 0}return jump?2:1};
+  const inCar=npcCarAt(n.pos.x,n.pos.z,n.pos.y); // (already in a parked car's space: let them walk out of it)
+  const ok=(ax,az)=>{let jump=0;for(const L of[.35,.65]){const f=npcFreeAt(n,n.pos.x+ax*L,n.pos.z+az*L,hw,h);if(!f||f===2&&!n.pathJump)return 0;if(f===2)jump=1;if(!inCar&&npcCarAt(n.pos.x+ax*L,n.pos.z+az*L,n.pos.y))return 0}return jump?2:1};
   const r0=ok(ux,uz);if(r0){n.probeT=Math.max(0,(n.probeT||0)-.05);return[wx,wz,r0===2?1:0]}
   if(n.probeT>0&&n.probeH!=null){const ax=Math.cos(n.probeH),az=Math.sin(n.probeH);if(ax*ux+az*uz>-.2){const r=ok(ax,az);if(r)return[ax*m,az*m,r===2?1:0]}} // (keep going round the same way)
   const side=n.avoidS||(rng()<.5?1:-1);for(const a of[.45,.9,1.35,1.8,2.3]){for(const sg of[side,-side]){const c=Math.cos(a*sg),s_=Math.sin(a*sg),ax=ux*c-uz*s_,az=ux*s_+uz*c;const r=ok(ax,az);if(r){n.avoidS=sg;n.probeH=Math.atan2(az,ax);n.probeT=.9;return[ax*m,az*m,r===2?1:0]}}}
