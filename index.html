@@ -628,8 +628,8 @@ body:not(.touch) .hot .stats{position:absolute!important;left:50%!important;righ
 /* the NPC chat window's title bar: their name in the middle, an X on the right, staying put while the rest scrolls */
 #talk{--kp:16px;padding:var(--kp)!important}#talk>.dlgBar h2{margin:0;font-size:20px;line-height:1.2}#talk>.dlgBody{padding:0}
 /* the NPC controlled world: who you're following (top), what they say (bottom); no hotbar, stats or crosshair */
-#npcvLbl,#npcvSub{display:none}body.npcv #npcvLbl{display:block;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:20;padding:8px 14px;background:rgba(20,18,14,.82);border:2px solid #4a4334;color:#ebe6d8;font:18px/1.2 DGPixel,monospace;white-space:nowrap;pointer-events:none}
-body.npcv #npcvLbl b{color:#c8d47a;font-weight:normal}body.npcv #npcvSub:not(.hidden){display:block;position:fixed;bottom:9vh;left:50%;transform:translateX(-50%);z-index:20;max-width:80vw;padding:8px 14px;background:rgba(10,9,7,.78);color:#f4ecd8;font:20px/1.25 DGPixel,monospace;text-align:center;pointer-events:none}
+#npcvLbl,#npcvSub{display:none}#npcvHot{display:none}body.npcv #npcvHot{display:flex;position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);gap:6px;z-index:20;pointer-events:none}#npcvHot .nh{position:relative;width:84px;height:76px;padding:6px 3px 4px;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:1px;background:rgba(20,18,14,.84);border:2px solid #4a4334;color:#ebe6d8;font:14px/1.1 DGPixel,monospace;transition:transform .15s}#npcvHot .nh.on{border-color:#c8d47a;transform:translateY(-5px);background:rgba(58,62,30,.9)}#npcvHot .nh img{width:32px;height:32px;image-rendering:pixelated;flex:none}#npcvHot .nh i{position:absolute;top:2px;left:5px;font-style:normal;opacity:.55}#npcvHot .nh b{font-weight:normal;font-size:13px;white-space:nowrap;max-width:80px;overflow:hidden;text-overflow:ellipsis}#npcvHot .nh span{font-size:12px;color:#a8a08a;white-space:nowrap}#npcvHot .nh em{font-style:normal;font-size:22px;line-height:32px}body.touch.npcv #npcvHot .nh{width:58px;height:66px}body.npcv #npcvLbl{display:block;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:20;padding:8px 14px;background:rgba(20,18,14,.82);border:2px solid #4a4334;color:#ebe6d8;font:18px/1.2 DGPixel,monospace;white-space:nowrap;pointer-events:none}
+body.npcv #npcvLbl b{color:#c8d47a;font-weight:normal}body.npcv #npcvSub:not(.hidden){display:block;position:fixed;bottom:max(9vh,116px);left:50%;transform:translateX(-50%);z-index:20;max-width:80vw;padding:8px 14px;background:rgba(10,9,7,.78);color:#f4ecd8;font:20px/1.25 DGPixel,monospace;text-align:center;pointer-events:none}
 body.npcv #huds .hot,body.npcv #huds .stats,body.npcv #huds .cross,body.npcv #touch,body.npcv #lookHint{display:none!important}
 /* the Edit button has its own colour too (teal), apart from Play (green) and Save (gold) */
 #slots button.wEd{background-color:#1f5a56!important;border-color:#4ab4a6!important}#slots button.wEd:hover{background-color:#277069!important;border-color:#86dccf!important}
@@ -656,7 +656,7 @@ body.npcv #coords{top:calc(60px + env(safe-area-inset-top))!important}body.npcv 
 <div id="top" class="hidden"></div><canvas id="compass" class="hidden" width="300" height="22"></canvas>
 <div id="board" class="hidden"></div>
 <div id="npcOrd" class="hidden"><div class="dlgBar"><span></span><h2 id="npcOrdT">Orders</h2><button type="button" class="dlgX" id="npcOrdX" title="Close" aria-label="Close"></button></div><div class="dlgBody"><p class="note" id="npcOrdS" style="margin:0 0 8px"></p><div id="npcOrdB"></div></div></div>
-<div id="npcvLbl"></div><div id="npcvSub" class="hidden"></div>
+<div id="npcvLbl"></div><div id="npcvHot"></div><div id="npcvSub" class="hidden"></div>
 <div id="talk" class="hidden"><div class="dlgBar"><span></span><h2 id="talkName"></h2><button type="button" class="dlgX" id="talkX" title="Close" aria-label="Close"></button></div><div class="dlgBody"><p id="talkLine" class="tline"></p><div id="talkOpts" class="topts"></div></div></div>
 <div id="cook" class="hidden"><h2>Campfire</h2><div id="cookList"></div><div class="row" style="margin-top:10px"><button id="cookClose" class="go" style="margin-left:auto">Done</button></div></div>
 <div id="split" class="hidden"></div><div id="fade"></div><div id="flash"></div>
@@ -9013,7 +9013,8 @@ function pfCarCells(n){const S=new Map();for(const v of vehicles){if(v.driver||M
 function pfNarrow(x,y,z){const sw=(a,b)=>{for(let k=1;k<=3;k++){const v=get(a,y+k,b);if(v!==0&&v!==255&&v!==B.DOOR&&v!==B.LADDER&&solid(a,y+k,b))return true}return false};return sw(x-1,z)&&sw(x+1,z)||sw(x,z-1)&&sw(x,z+1)}
 function npcFindPath(n,tx,tz,brk){PF.own=n.bld?npcHouseDoors(n.bld):null;let sx=vc(n.pos.x),sz=vc(n.pos.z),sy=vc(n.pos.y+.05);
   // start from a proper standing square: theirs, or the nearest one round them (half in a wall or on a slab, theirs may not count)
-  if(!pfStand(sx,sy,sz,brk)){let f=null,fd=1e9;for(let dx=-1;dx<=1;dx++)for(let dz=-1;dz<=1;dz++)for(const dy of[0,1,-1,2,-2]){if(!pfStand(sx+dx,sy+dy,sz+dz,brk))continue;
+  if(!pfStand(sx,sy,sz,brk)){let f=null,fd=1e9;for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(const dy of[0,1,-1,2,-2,-3,-4]){ // (up on a bed or a table: the floor beside it)
+      if(!pfStand(sx+dx,sy+dy,sz+dz,brk))continue;
       const d=Math.hypot((sx+dx+.5)*VS-n.pos.x,(sz+dz+.5)*VS-n.pos.z)+Math.abs(dy)*.3;if(d<fd){fd=d;f=[sx+dx,sy+dy,sz+dz]}}if(f){sx=f[0];sy=f[1];sz=f[2]}}
   const gx=vc(tx),gz=vc(tz),K=(x,y,z)=>((x-sx+64)*128+(z-sz+64))*512+y,h=(x,z)=>{const a=Math.abs(x-gx),b=Math.abs(z-gz);return Math.max(a,b)+.41*Math.min(a,b)};
   const open=[[h(sx,sz),0,sx,sy,sz,-1]],came=new Map(),gs=new Map([[K(sx,sy,sz),0]]),SM=new Map(),CARC=pfCarCells(n),wide=!n.kid,st=(x,y,z)=>{const k=K(x,y,z);let v=SM.get(k);if(v===undefined){const cy=CARC.get(x*4096+z);v=cy&&cy.some(q=>Math.abs(q-y)<=3)?0:pfStand(x,y,z,brk);if(v&&wide&&pfNarrow(x,y,z))v=0;if(v){const c=pfClear(x,y,z);v+=c===0?2.6:c===1?.7:0}SM.set(k,v)}return v};let best=null,bh=1e9,it=0; // (+ keeping clear of walls: hugging one costs extra, so paths run down the middle and only squeeze past them through doorways)
@@ -9201,7 +9202,8 @@ function raidStash(p,s){const n=Object.values(s.items).reduce((a,b)=>a+b,0);for(
   const o=s.owner;if(o&&!o.dead&&o.pos.distanceTo(p.pos)<22&&canSee(o,p)){o.hostileTo=p;msg(p,`${o.name} saw that! They're coming for you.`)}}
 function survivorAI(n,dt,night){ // returns [wx,wz,speed,faceTarget]
   if(n.chore==='wood'&&clockT>=(n.choreAt||0)){if(n.st==='sleep'||n.lie>0||n.carNap)npcRouse(n);if(n.st!=='idle'){if(n.tgt&&n.tgt.c)n.tgt.c.claim=null;n.st='idle'}const c=npcChore(n,dt);if(c)return c}
-  if(n.unarmed&&!n.kid&&!n.order&&n.chore!=='wood'){const a=npcArmHunt(n,dt,night);if(a)return a}
+  if(!n.order&&n.chore!=='wood'){const w=npcWinFix(n,dt);if(w)return w}
+  if(n.unarmed&&!n.kid&&!n.order&&n.chore!=='wood'&&!n.wf){const a=npcArmHunt(n,dt,night);if(a)return a}
   {const hd=homeDoor(n);if(hd&&!hd.gone){const inside=n.bld&&bIn(n.bld,n.pos.x,n.pos.z);if(inside&&!hd.open&&(night||n.kind==='family')&&!famAtDoor(n,hd))hd.locked=true;else if(!inside||hd.open)hd.locked=false}}
   const home=n.home;if(night&&!n.owl&&n.st!=='sleep'&&n.st!=='return'&&!(n.task==='guard'&&!n.unarmed)&&!(n.wakeT>0)&&!(n.order&&n.order.k!=='home'&&n.order.k!=='sleep')&&n.chore!=='wood'){if(n.st==='forage'||n.st==='raid'||n.st==='guard')npcQuit(n,n.st==='forage'?'scavenge':n.st,'it got dark, heading home to sleep');n.st='return'}n.wakeT=(n.wakeT||0)-dt;if(!night&&n.st==='sleep'){n.st='idle';n.stT=R(4,10);if(n.carNap){const v=n.carNap,c=Math.cos(v.yaw),sn=Math.sin(v.yaw),sd=v.Wd/2+.75;n.sitting=null;n.carNap=null;n.pos.set(v.pos.x+sd*c,v.pos.y+.25,v.pos.z-sd*sn);if(v.napBy===n)v.napBy=null}}
   n.stT-=dt;
@@ -9295,7 +9297,7 @@ function npcBubTick(n,dt){
 function npcConvo(lines){let t=0;for(const[sp,txt]of lines){if(!sp||sp.dead)return;(sp.sayQ||(sp.sayQ=[])).push({d:t,t:txt});sp.talkT=Math.max(sp.talkT||0,t+3.2);t+=Math.min(4.2,1.6+txt.length*.045)}
   const a=lines[0][0],b=(lines.find(l=>l[0]!==a)||[])[0];if(a&&b){a.talkTo=b;b.talkTo=a}}
 function npcSide(n){return n.kind==='soldier'?'mil':n.kind==='bandit'?'camp'+(n.rec&&n.rec.camp?n.rec.camp[0]+','+n.rec.camp[1]:''):'civ'}
-function npcFree(n){return !!n&&!n.dead&&!n.gone&&!n.car&&n.st!=='sleep'&&!(n.lie>.5)&&!((n.talkT||0)>0)&&!n.hostileTo&&!(n.threatT>0)&&!(n.wr)&&!n.ah&&!(n.order&&n.order.k!=='rest'&&n.order.k!=='stay')} // (busy on an errand: no chatting)
+function npcFree(n){return !!n&&!n.dead&&!n.gone&&!n.car&&n.st!=='sleep'&&!(n.lie>.5)&&!((n.talkT||0)>0)&&!n.hostileTo&&!(n.threatT>0)&&!(n.wr)&&!n.ah&&!n.wf&&!(n.order&&n.order.k!=='rest'&&n.order.k!=='stay')} // (busy on an errand: no chatting)
 function npcBuddy(n,r){let best=null,bd=r;for(const m of npcs){if(m===n||!npcFree(m)||npcSide(m)!==npcSide(n))continue;const d=m.pos.distanceTo(n.pos);if(d<bd){bd=d;best=m}}return best}
 const NT_SELF={scavenge:["Going out to scavenge. Back before dark.","Time for a supply run.","I'll see what's left in the houses nearby."],
   guard:["I'll keep watch.","My turn on watch.","Nothing gets past me."],fortify:["Time to make this place zombie proof.","These windows need boarding up.","Hand me those planks."],rest:["I need a breather.","Five minutes. Just five."]};
@@ -9496,11 +9498,43 @@ function npcWoodCar(n,C,tx,tz,dt){if(n.kid||C.noCar)return null;const d=Math.hyp
   const v=C.car;C.carT+=dt;if(!npcCarUsable(v)&&v.npcD!==n||C.carT>30){C.car=null;C.noCar=true;return null}
   const c=Math.cos(v.yaw),sn=Math.sin(v.yaw),sd=v.Wd/2+.6,ex=v.pos.x+sd*c,ez=v.pos.z-sd*sn,r=npcSteer(n,ex,ez);if(r[2]>1.3)return[r[0],r[1],2.6];
   npcEnterCar(n,v);n.aggr=false;n.zhunt=false;n.trips=0;n.homeTrip=1;C.drv={x:C.carTo.x,z:C.carTo.z,t:0,st:0};C.car=null;C.carUsed=v;return[0,0,0]}
+// a house's windows, found once from its walls: glass in the outer wall (and gaps where glass was: a hole with wall above and below it,
+// not a doorway and not the open air over the roof), grouped into windows
+function houseWins(b){if(b.wins)return b.wins;const per=(x,z)=>x===b.x0||x===b.x1||z===b.z0||z===b.z1,C=new Map(),K=(x,y,z)=>x+','+y+','+z;
+  for(let x=b.x0;x<=b.x1;x++)for(let z=b.z0;z<=b.z1;z++){if(!per(x,z))continue;for(let y=b.g+1;y<b.g+16;y++){const v=get(x,y,z);if((v===B.GLASS||v===0)&&!doorMap.has(dkey(x,y,z)))C.set(K(x,y,z),[x,y,z,v])}}
+  const seen=new Set(),out=[];for(const[k,c0]of C){if(seen.has(k))continue;seen.add(k);const G=[],st=[c0];while(st.length){const c=st.pop();G.push(c);for(const[dx,dy,dz]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const kk=K(c[0]+dx,c[1]+dy,c[2]+dz);if(!seen.has(kk)&&C.has(kk)){seen.add(kk);st.push(C.get(kk))}}}
+    if(G.length>24)continue;const glass=G.some(c=>c[3]===B.GLASS),y0=Math.min(...G.map(c=>c[1])),y1=Math.max(...G.map(c=>c[1]));
+    if(!glass&&(y0<=b.g+1||y1-y0>3||!G.every(c=>c[1]!==y0||solid(c[0],y0-1,c[2]))||!G.every(c=>c[1]!==y1||solid(c[0],y1+1,c[2]))))continue;
+    out.push({cells:G.map(c=>[c[0],c[1],c[2]])})}return b.wins=out}
+function winHoles(W){return W.cells.filter(c=>get(c[0],c[1],c[2])===0)}
+function npcWinFix(n,dt){const b=n.bld;if(!b||n.kid||n.car||n.dead)return null;
+  if(!n.wf){if((n.wfT=(n.wfT||0)-dt)>0)return null;n.wfT=2.5;let best=null,bd=1e9;
+    for(const W of houseWins(b)){if(W.fixBy&&W.fixBy!==n&&!W.fixBy.dead&&!W.fixBy.gone&&W.fixBy.wf&&W.fixBy.wf.W===W||W.skipAt>(n.clk||0))continue;if(!winHoles(W).length)continue;
+      const ground=Math.min(...W.cells.map(c=>c[1]))<b.g+5;if(!ground){if(W.opt==null)W.opt=rng()<.4;if(!W.opt)continue} // (upstairs: some get done, some are left)
+      const c=W.cells[0],d=Math.hypot((c[0]+.5)*VS-n.pos.x,(c[2]+.5)*VS-n.pos.z)+(ground?0:40);if(d<bd){bd=d;best=W}}
+    if(!best)return null;best.fixBy=n;n.wf={W:best,t:0,ht:0};if(n.st==='sleep'||n.lie>0||n.carNap)npcRouse(n);n.st='idle';
+    npcSay(n,pick(["That window's broken. I'll board it up.","Can't leave a window open like that.","Got to fix that window before they get in."]),3)}
+  const F=n.wf,W=F.W;F.t+=dt;const H=winHoles(W);if(!H.length){W.fixBy=null;n.wf=null;npcQuit(n,'board','the window is boarded up');return null}
+  if(n.rec&&n.rec.wood==null)n.rec.wood=RI(2,8);
+  if(n.rec&&n.rec.wood<=0){if(n.chore!=='wood'){n.chore='wood';n.choreAt=0;n.wr=null;npcSay(n,pick(["Out of planks. Getting wood for that window.","Need wood to fix the window."]),3)}return null} // (a wood run first; then back to it)
+  // where to stand: just inside it (after 40 s of not getting there, just outside it)
+  if(F.t>75){W.skipAt=(n.clk||0)+60;W.fixBy=null;n.wf=null;return null} // (can't get to it: the others first, this one again in a minute)
+  const c=H[0];let ix=c[0],iz=c[2];if(c[0]===b.x0)ix++;else if(c[0]===b.x1)ix--;else if(c[2]===b.z0)iz++;else iz--;
+  // stand on the floor of that storey (furniture under the window isn't floor; the ground floor is the house's own floor)
+  let sy=c[1]-1;if(c[1]<b.g+5)sy=b.g;else while(sy>c[1]-6&&(!solid(ix,sy,iz)||get(ix,sy,iz)===B.FURN))sy--;const tx=(ix+.5)*VS,tz=(iz+.5)*VS,ty=(sy+1)*VS,d=Math.hypot(tx-n.pos.x,tz-n.pos.z),near=(d<1.3||Math.hypot((c[0]+.5)*VS-n.pos.x,(c[2]+.5)*VS-n.pos.z)<1.9)&&Math.abs(n.pos.y-ty)<1.2;
+  if(!near){const r=npcSteer(n,tx,tz,false,ty);return[r[0],r[1],2.4]}
+  F.ht+=dt;n.hammer=.6;if((F.kt=(F.kt||0)-dt)<=0){F.kt=.45;try{if(players.some(p=>p.pos.distanceTo(n.pos)<30))playAt(n.pos,()=>sNoise(.08,600,.3))}catch(e){}}
+  if(F.ht>.9){F.ht=0;setBlockSoon(c[0],c[1],c[2],B.PLANK);if(n.rec)n.rec.wood--;try{burst(new V3((c[0]+.5)*VS,(c[1]+.5)*VS,(c[2]+.5)*VS),5,2,BRGB[B.PLANK],1)}catch(e){}}
+  return[0,0,0,{x:(c[0]+.5)*VS,z:(c[2]+.5)*VS}]}
 function npcChore(n,dt){if(!n.chore||n.chore!=='wood')return null;if(clockT<(n.choreAt||0))return null;const C=n.wr||(n.wr={ph:'find',t:0});C.t+=dt;
   if(C.ph==='find'){C.skip=C.skip||new Set();C.tr=nearTrunk(n,26,C.skip)||nearTrunk(n,46,C.skip)||nearTrunk(n,100,C.skip,true)||nearTrunk(n,170,C.skip,true);C.goT=0;C.br=false;C.gd=1e9;C.deE=null;
-    {const b=nearBranch(n,20,C.skip);if(b&&(!C.tr||Math.hypot(b[0]-vc(n.pos.x),b[2]-vc(n.pos.z))<Math.hypot(C.tr[0]-vc(n.pos.x),C.tr[2]-vc(n.pos.z)))){C.tr=b;C.br=true}}if(!C.tr){npcSay(n,pick(["No trees around here. I'll look further out.","Got to walk a way for wood."]),3);const a=rng()*6.283;C.roam={x:n.pos.x+Math.cos(a)*45,z:n.pos.z+Math.sin(a)*45,t:0,p:n.pos.clone(),pt:0};C.ph='roam';return[0,0,0]}C.ph='go';npcSay(n,pick(["Fine, fine. Getting wood.","Alright, I'm going."]),2.5)}
+    {const b=nearBranch(n,20,C.skip);if(b&&(!C.tr||Math.hypot(b[0]-vc(n.pos.x),b[2]-vc(n.pos.z))<Math.hypot(C.tr[0]-vc(n.pos.x),C.tr[2]-vc(n.pos.z)))){C.tr=b;C.br=true}}if(!C.tr){npcSay(n,pick(["No trees around here. I'll look further out.","Got to walk a way for wood."]),3);const a=rng()*6.283;C.roam={x:n.pos.x+Math.cos(a)*45,z:n.pos.z+Math.sin(a)*45,t:0,p:n.pos.clone(),pt:0};
+    // down in the sewers: out at the nearest manhole first (the trees are up top)
+    if(vc(n.pos.y+.05)<G-2&&manholes.length){let bm=null,bd=1e18;for(const m of manholes){const d=((m.x+1)*VS-n.pos.x)**2+((m.z+1)*VS-n.pos.z)**2;if(d<bd){bd=d;bm=m}}if(bm){C.roam.x=(bm.x+1)*VS;C.roam.z=(bm.z+1)*VS;C.roam.ty=(G+1)*VS;C.roam.up=1}}
+    C.ph='roam';return[0,0,0]}C.ph='go';npcSay(n,pick(["Fine, fine. Getting wood.","Alright, I'm going."]),2.5)}
   // nowhere near a tree: head off a good way (a fresh direction if this one goes nowhere), then look again
-  if(C.ph==='roam'){const Q=C.roam;Q.t+=dt;Q.pt+=dt;if(Q.pt>6){Q.pt=0;if(n.pos.distanceTo(Q.p)<1.5){const a=rng()*6.283;Q.x=n.pos.x+Math.cos(a)*45;Q.z=n.pos.z+Math.sin(a)*45}Q.p.copy(n.pos)}
+  if(C.ph==='roam'){const Q=C.roam;Q.t+=dt;Q.pt+=dt;if(Q.pt>6){Q.pt=0;if(n.pos.distanceTo(Q.p)<1.5&&!Q.up){const a=rng()*6.283;Q.x=n.pos.x+Math.cos(a)*45;Q.z=n.pos.z+Math.sin(a)*45}Q.p.copy(n.pos)}
+    if(Q.up){if(vc(n.pos.y+.05)>=G-1){C.ph='find';return[0,0,0]}const r=npcSteer(n,Q.x,Q.z,false,Q.ty);if(Q.t<120)return[r[0],r[1],1.8];C.ph='find';return[0,0,0]}
     const r=npcSteer(n,Q.x,Q.z);if(r[2]>3&&Q.t<40)return[r[0],r[1],1.8];C.ph='find';return[0,0,0]}
   if(C.ph==='go'){const[x,y,z]=C.tr,tx=(x+.5)*VS,tz=(z+.5)*VS,d=Math.hypot(tx-n.pos.x,tz-n.pos.z);
     {const cr=npcWoodCar(n,C,tx,tz,dt);if(cr){C.goT=0;return cr}}C.goT+=dt;
@@ -9530,7 +9564,7 @@ function npcChore(n,dt){if(!n.chore||n.chore!=='wood')return null;if(clockT<(n.c
     if(!C.homeCar){C.homeCar=1;C.noCar=false;C.car=null}{const cr=npcWoodCar(n,C,tx,tz,dt);if(cr){C.bt=0;return cr}}
     C.bt=(C.bt||0)+dt;C.btT=(C.btT||0)+dt;if(C.lastD!=null&&C.lastD-d>.05||Math.hypot(n.vel.x,n.vel.z)>.5&&C.btT<90){C.bt=0}C.lastD=d; /* (walking round to the door isn't being stuck) */ // (can't get any closer for a while: put it down here)
     const hIn=!f&&n.bld&&bIn(n.bld,n.home.x,n.home.z)&&!bIn(n.bld,n.pos.x,n.pos.z); /* (home is in the house: through the wall doesn't count) */
-    if((d>2.8||hIn)&&C.bt<8){const r=npcSteer(n,tx,tz,false,f?f.pos.y:n.home.y);return[r[0],r[1],1.6]}npcQuit(n,'wood',n.bld?'brought the wood home':'stacked the wood by the fire');if(f&&d<=2.8&&!n.bld)woodPile(f);if(n.rec)n.rec.wood=(n.rec.wood|0)+(C.F?Math.max(2,C.haul|0):(C.haul||(C.br?2:4)));n.sack.visible=false;n.chore=null;n.wr=null;npcSay(n,n.bld?pick(["Got the wood. Now to board that window up.","That should be enough planks."]):pick(["There. Happy?","That'll keep it going.","Wood's by the fire."]),3);if(n.bld&&n.bld.holes&&n.bld.holes.length&&!n.order){n.task='fortify';n.fixT=0}return[0,0,0]}
+    if((d>2.8||hIn)&&C.bt<8){const r=npcSteer(n,tx,tz,false,f?f.pos.y:n.home.y);return[r[0],r[1],1.6]}npcQuit(n,'wood',n.bld?'brought the wood home':'stacked the wood by the fire');if(f&&d<=2.8&&!n.bld)woodPile(f);if(n.rec)n.rec.wood=(n.rec.wood|0)+2*(C.F?Math.max(2,C.haul|0):(C.haul||(C.br?2:4))); /* (each log saws into two planks) */n.sack.visible=false;n.chore=null;n.wr=null;npcSay(n,n.bld?pick(["Got the wood. Now to board that window up.","That should be enough planks."]):pick(["There. Happy?","That'll keep it going.","Wood's by the fire."]),3);if(n.bld&&n.bld.holes&&n.bld.holes.length&&!n.order){n.task='fortify';n.fixT=0}return[0,0,0]}
   return null}
 // where a driver is going and why: a named place (the town nearest the spot, or a compass direction), said out loud and shown
 function npcDriveWhy(n,T,home){let line,where;if(home){where='home';line=pick(["Heading home.","That's enough for today. Going home.","Back to the house."])}
@@ -9600,7 +9634,7 @@ function foodTick(n,dt,night){if(n.kid||n.dead||night||!(n.kind==='survivor'||n.
     if(S_){for(const k of['cooked','food']){const t=Math.min(need,S_.items[k]|0);S_.items[k]=(S_.items[k]|0)-t;need-=t;if(!S_.items[k])delete S_.items[k]}}for(const m of G){if(need<=0)break;const r=m.rec||{};const t=Math.min(need,r.food|0);r.food=(r.food|0)-t;need-=t}}}catch(e){}}}
 // why a job stopped: kept on the NPC (shown in the orders menu) and, for the NPC you're following in NPC mode, said in a message and
 // shown on the panel for a while
-const JOBN={scavenge:'scavenging',guard:'keeping watch',fortify:'boarding up',rest:'resting',wood:'getting wood',raid:'raiding a house',arm:'looking for a weapon',drive:'driving',tv:'watching TV',home:'heading home'};
+const JOBN={scavenge:'scavenging',guard:'keeping watch',fortify:'boarding up',rest:'resting',wood:'getting wood',raid:'raiding a house',arm:'looking for a weapon',board:'fixing a window',drive:'driving',tv:'watching TV',home:'heading home'};
 function npcQuit(n,job,why){if(!n||!why)return;const w=JOBN[job]||job;n.lastStop={t:clockT,txt:`stopped ${w}: ${why}`};
   try{if(WORLD.npcv&&typeof NPCV!=='undefined'&&NPCV.n===n){const p=players[0];if(p)msg(p,`${npcFirst(n)} stopped ${w}: ${why}`);NPCV.lblT=0}}catch(e){}}
 function npcBed(n){if(n.bedP!==undefined&&(!n.bedP||n.bedP.by===n))return n.bedP;n.bedP=null;const b=n.bld;if(!b)return null;
@@ -9675,7 +9709,7 @@ let _beamG=null,_beamM=null,_lensM=null;
 function npcTorchVis(n,on){if(!on&&!n.torchV)return;if(!n.torchV){if(!_beamG){_beamG=new THREE.ConeGeometry(.55,3.2,10,1,true);_beamG.translate(0,-1.6,0);_beamG.rotateX(-Math.PI/2);
       _beamM=new THREE.MeshBasicMaterial({color:0xfff1cc,transparent:true,opacity:.11,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide,fog:false});_lensM=new THREE.MeshBasicMaterial({color:0xfff6dd,fog:false})}
     const g=new THREE.Group(),b=new THREE.Mesh(_beamG,_beamM),l=new THREE.Mesh(new THREE.BoxGeometry(.08,.08,.04),_lensM);b.renderOrder=6;b.userData.noPx=1;l.userData.noPx=1;g.add(b,l);g.position.set(.22,(n.kid?.85:1.3)/(n.g.scale.y||1),.3);n.g.add(g);n.torchV=g}
-  n.torchV.visible=on&&!(WORLD.npcv&&typeof NPCV!=='undefined'&&NPCV.n===n&&!NPCV.tp);if(on){const t=n.flAt;n.torchV.rotation.x=t?Math.atan2(-((t.y||n.pos.y)+.6-(n.pos.y+1.3)),Math.hypot(t.x-n.pos.x,t.z-n.pos.z)||1)*.8:.22}}
+  n.flOn=on;n.torchV.visible=on&&!(WORLD.npcv&&typeof NPCV!=='undefined'&&NPCV.n===n&&!NPCV.tp);if(on){const t=n.flAt;n.torchV.rotation.x=t?Math.atan2(-((t.y||n.pos.y)+.6-(n.pos.y+1.3)),Math.hypot(t.x-n.pos.x,t.z-n.pos.z)||1)*.8:.22}}
 function npcFlashList(){if(!players.length||!running&&!MENU_SIM)return[];const c=players[0].pos,L=[];for(const n of npcs){const on=!n.dead&&!n.gone&&npcFlashOn(n);try{npcTorchVis(n,on)}catch(e){}const d=n.pos.distanceTo(c);if(d>70||!on)continue;L.push([d,n])}
   L.sort((a,b)=>a[0]-b[0]);return L.slice(0,2).map(x=>x[1])}
 // ---------------- light switches: before bed an NPC finds the switches in their house that are on and turns them off; awake inside
@@ -9884,6 +9918,18 @@ function npcvFollow(p,n,prev){if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NP
 function npcGroupLine(n){let G=[];const b=n.bld;if(b)G=npcs.filter(m=>m!==n&&!m.dead&&!m.gone&&m.bld===b);else if(n.kind==='bandit'||n.kind==='soldier'){const sd=npcSide(n);G=npcs.filter(m=>m!==n&&!m.dead&&!m.gone&&m.kind===n.kind&&npcSide(m)===sd)}
   if(n.rec&&n.rec.partner){const p=npcs.find(m=>m.name===n.rec.partner&&!m.dead);if(p&&!G.includes(p))G.push(p)}if(!G.length)return 'On their own';
   return 'Group: '+G.slice(0,6).map(m=>npcFirst(m)+(m.kid?' (kid)':'')+(b?(m.car?' — driving':bIn(b,m.pos.x,m.pos.z)?' — inside':' — outside'):'')).join(', ')+(G.length>6?` +${G.length-6} more`:'')}
+// the hotbar of the NPC you're following: what they fight with, their planks, a flashlight if they have one, and whatever they're
+// carrying home; the one in their hands is raised
+function npcvHotbar(n){const el=document.getElementById('npcvHot');if(!el)return;if(!n||n.dead||n.gone){if(el.dataset.k!==''){el.dataset.k='';el.innerHTML=''}return}
+  const S=[],wk=n.kid?(n.rec&&n.rec.gun?'pistol':null):npcWep(n).k;
+  S.push(wk&&wk!=='none'&&wk!=='fists'?{ic:wk==='bat'?'Bat':'Pistol',nm:wk==='bat'?'Bat':(GUNS[wk]?GUNS[wk].n:wk),sub:wk==='bat'?'melee':'gun'}:{ic:null,nm:'Hands',sub:'fists'});
+  S.push({ic:'plank',nm:'Planks',sub:'×'+((n.rec&&n.rec.wood)|0)});
+  if(n.hasTorch)S.push({ic:'lamp',nm:'Flashlight',sub:n.flOn?'on':'off',k:'fl'});
+  if(n.wr&&(n.wr.haul|0)>0)S.push({ic:'wood',nm:'Wood',sub:'×'+(n.wr.haul|0),k:'wood'});
+  for(const[k,q]of Object.entries(n.carry||{}))if(q>0)S.push({ic:k,nm:LABEL[k]||k,sub:'×'+q});
+  const busy=n.hammer>0&&(n.wf||n.task==='fortify'),sel=busy?1:n.wr&&n.wr.ph==='back'?Math.max(0,S.findIndex(q=>q.k==='wood')):n.flOn&&!(n.foe||n.hostileTo)?S.findIndex(q=>q.k==='fl'):0;
+  const key=S.map(q=>q.ic+q.nm+q.sub).join('|')+'#'+sel;if(el.dataset.k===key)return;el.dataset.k=key;
+  el.innerHTML=S.map((q,i)=>`<div class="nh${i===sel?' on':''}"><i>${i+1}</i>${q.ic?`<img alt="" src="${pxIcon(q.ic)}">`:'<em>✊</em>'}<b>${q.nm}</b><span>${q.sub}</span></div>`).join('')}
 function npcvLabel(){const el=document.getElementById('npcvLbl'),n=NPCV.n;if(!el)return;if(!n){el.textContent='Looking for someone to follow...';return}
   const what=n.kind==='family'?(ROLE[n.role]||'family'):n.kind==='bandit'?(n.rec&&n.rec.friendly?'drifter':n.rec&&n.rec.sewer?'sewer gang':'bandit'):n.kind;
   const ordTxt=n.order?{scavenge:'scavenging',guard:'keeping watch',fortify:'boarding up',rest:'resting',wood:'getting wood',home:'going home',sleep:'going to bed',drive:'driving somewhere',stay:'staying put',follow:'following you',tv:'watching TV',tower:'on a tower',perimeter:'on the wall',supply:'supply run'}[n.order.k]:'';
@@ -9893,7 +9939,7 @@ function npcvTick(p,dt){p.creative=true;p.god=true;p.torch=false;try{p.light.int
   document.body.classList.add('npcv');let n=NPCV.n;
   if(n&&(n.gone||n.dead&&(NPCV.deadT+=dt)>3.5)){const prev=n;npcvFollow(p,npcvPick(p,prev),prev);n=NPCV.n}
   if(!n){NPCV.emptyT+=dt;const c=npcvPick(p,null);if(c){npcvFollow(p,c,null);n=c}else{if(NPCV.emptyT>8){NPCV.emptyT=0;try{npcDevSpawn(p,'surv')}catch(e){}}npcvLabel();return}}
-  NPCV.emptyT=0;if((NPCV.lblT-=dt)<=0){NPCV.lblT=.5;npcvLabel()}
+  NPCV.emptyT=0;if((NPCV.lblT-=dt)<=0){NPCV.lblT=.5;npcvLabel()}if((NPCV.hbT=(NPCV.hbT||0)-dt)<=0){NPCV.hbT=.2;try{npcvHotbar(NPCV.n)}catch(e){}}
   // keep the (hidden) player 8 m over their head: close enough for the world to load round them, but not where the NPC bumps into
   // them, turns to face them or greets them (stood inside the NPC, that shoved it about every frame: the jitter)
   p.pos.set(n.pos.x,n.pos.y+8,n.pos.z);p.vel.set(0,0,0);
@@ -10008,6 +10054,9 @@ function npcShutBehind(n,dt){const b=n.bld;if(!b||n.car||n.dead){n.drNear=null;n
   const inWay=e=>e&&e.pos&&Math.hypot(e.pos.x-cx,e.pos.z-cz)<1.25&&Math.abs(e.pos.y-d.cells[0][1]*VS)<2;
   if(players.some(p=>!(p.dead>0)&&inWay(p))||zombies.some(z=>!z.dead&&inWay(z))||npcs.some(m=>m!==n&&!m.dead&&!m.gone&&(inWay(m)||m.bld===b&&!m.car&&Math.hypot(m.pos.x-cx,m.pos.z-cz)<2.6&&Math.hypot(m.vel.x,m.vel.z)>.4))||vehicles.some(v=>npcCarAt(cx,cz,v.pos.y)))return;
   for(const q of d.cells)setv(q[0],q[1],q[2],B.DOOR);d.open=false;n.drPend=0;n.drShut=null;try{if(players.some(p=>p.pos.distanceTo(n.pos)<40))playAt(new V3(cx,d.cells[0][1]*VS+1,cz),()=>SND.creak())}catch(e){}}
+function npcRescue(n){const fx=vc(n.pos.x),fy=vc(n.pos.y+.05),fz=vc(n.pos.z);let best=null,bd=1e9;
+  for(let dx=-4;dx<=4;dx++)for(let dz=-4;dz<=4;dz++)for(let dy=2;dy>=-8;dy--){const x=fx+dx,y=fy+dy,z=fz+dz;if(!dx&&!dz&&!dy)continue;if(pfStand(x,y,z,false)!==1||pfClear(x,y,z)<1)continue;const d=Math.hypot(dx,dz)+(dy>0?dy*3:-dy*.6);if(d<bd){bd=d;best=[x,y,z]}} /* (down off something, rather than up onto it) */
+  if(best){n.pos.set((best[0]+.5)*VS,best[1]*VS+.02,(best[2]+.5)*VS);n.vel.set(0,0,0);n.path=null;n.pcache=null;n.sqz=0}}
 function npcDoorTick(n,dt){const b=n.bld;if(!b||n.kid)return null;const d=homeDoor(n);if(!d||!d.open||d.gone||famAtDoor(n,d))return null;if(!bIn(b,n.pos.x,n.pos.z))return null;
   n.drT=(n.drT||0)-dt;if(n.drT>0&&!n.closingDoor)return null;n.drT=3;
   const c=d.cells[0],tx=(c[0]+.5)*VS,tz=(b.door[1]+2.2)*VS;if(!n.closingDoor){if(rng()<.35)npcSay(n,pick(["Who left the door open?","Door's open. Can't have that.","Shut that door..."]),2.5)}n.closingDoor=true;
@@ -10152,8 +10201,8 @@ function updateNPC(n,dt,night){
   n.seeT-=dt;if(n.seeT<=0){n.seeT=.5;n.sees=tp?canSee(n,tp):false}
   if(tz){n.tzsT=(n.tzsT||0)-dt;if(n.tzsT<=0||n.tzsZ!==tz){n.tzsT=.5;n.tzsZ=tz;n.tzSee=canSee(n,tz)}if(!n.tzSee&&tzd>(n.unarmed||n.kid?10:3))tz=null} // (only a zombie they can see, or one close enough to hear: not one behind three houses)
   if(n.unarmed||n.kid){if(tz){n.fleeZ=tz;n.fleeT=2.5}else if(n.fleeT>0&&n.fleeZ&&!n.fleeZ.dead&&n.fleeZ.pos.distanceTo(n.pos)<32){n.fleeT-=dt;tz=n.fleeZ;tzd=tz.pos.distanceTo(n.pos)}else n.fleeT=0}
-  if(tz&&n.tzNoted!==tz&&(n.st==='forage'||n.st==='raid'||n.wr||n.ah||n.tv)){n.tzNoted=tz;npcQuit(n,n.wr?'wood':n.ah?'arm':n.tv?'tv':n.st==='forage'?'scavenge':'raid',(n.unarmed||n.kid)?'a zombie showed up, getting away from it':'a zombie showed up, dealing with it first')}
-  let tf=null,am=null;try{npcThreatTick(n,dt);tf=tp&&n.sees||n.wr||n.ah?null:npcFoe(n,dt);am=npcAmbushFor(n,night);if(tz&&canSee(n,tz))npcCallout(n)}catch(e){}
+  if(tz&&n.tzNoted!==tz&&(n.st==='forage'||n.st==='raid'||n.wr||n.ah||n.wf||n.tv)){n.tzNoted=tz;npcQuit(n,n.wr?'wood':n.wf?'board':n.ah?'arm':n.tv?'tv':n.st==='forage'?'scavenge':'raid',(n.unarmed||n.kid)?'a zombie showed up, getting away from it':'a zombie showed up, dealing with it first')}
+  let tf=null,am=null;try{npcThreatTick(n,dt);tf=tp&&n.sees||n.wr||n.ah||n.wf?null:npcFoe(n,dt);am=npcAmbushFor(n,night);if(tz&&canSee(n,tz))npcCallout(n)}catch(e){}
   let wx=0,wz=0,sp=1.6,face=null;
   if(tp&&n.sees&&n.rec&&n.rec.sewer&&!n.sewerSaid){n.sewerSaid=1;npcSay(n,pick(["You shouldn't have come down here.","Fresh meat in the tunnels!","Nobody comes down here and walks out."]),3)}
   if(tp&&n.sees){face=tp.pos;const dx=tp.pos.x-n.pos.x,dz=tp.pos.z-n.pos.z,l=Math.hypot(dx,dz)||1;
@@ -10188,15 +10237,15 @@ function updateNPC(n,dt,night){
     }
   n.greet-=dt;if(n.kid){const ty=n.kidSY||.6;n.g.scale.y+=(ty-n.g.scale.y)*Math.min(1,dt*5)}
   // under a gun: back away (unarmed) or stand and face you; talking: face whoever they're talking to; a rival they're sizing up: glare
-  {const th=n.wr||n.ah?null:npcThreatMove(n);if(th&&!tp&&!tz&&!tf){wx=th[0];wz=th[1];sp=th[2];face=th[3]}}
+  {const th=n.wr||n.ah||n.wf?null:npcThreatMove(n);if(th&&!tp&&!tz&&!tf){wx=th[0];wz=th[1];sp=th[2];face=th[3]}}
   try{const dg=npcDodge(n,dt);if(dg){wx=dg[0];wz=dg[1];sp=dg[2]}npcHomeWatch(n,dt);npcCraft(n,dt);npcShutBehind(n,dt);
-    const iv=n.wr||n.ah?null:n.investigate;if(iv&&!dg&&!tp&&!tz&&!tf){if(clockT>iv.t||Math.hypot(iv.x-n.pos.x,iv.z-n.pos.z)<1.5){n.investigate=null;if(n.bld&&!n.bld.sealed){n.task='fortify';npcSay(n,"I'll board that up.",2.5)}}else{const r=npcSteer(n,iv.x,iv.z);wx=r[0];wz=r[1];sp=3.6;face=null}}}catch(e){}
-  if(!face&&!tp&&!tz&&!tf){n.glareT=(n.glareT||0)-dt;if(n.talkTo&&n.talkT>0&&!n.talkTo.dead){face=n.talkTo.pos;if(!am&&!n.wr&&!n.ah&&!n.order&&(n.st==='idle'||n.st==='guard'||n.kind==='bandit'||n.kind==='soldier'||n.kind==='family'))wx=wz=0}else if(n.glare&&n.glareT>0&&!n.glare.dead)face=n.glare.pos}
+    const iv=n.wr||n.ah||n.wf?null:n.investigate;if(iv&&!dg&&!tp&&!tz&&!tf){if(clockT>iv.t||Math.hypot(iv.x-n.pos.x,iv.z-n.pos.z)<1.5){n.investigate=null;if(n.bld&&!n.bld.sealed){n.task='fortify';npcSay(n,"I'll board that up.",2.5)}}else{const r=npcSteer(n,iv.x,iv.z);wx=r[0];wz=r[1];sp=3.6;face=null}}}catch(e){}
+  if(!face&&!tp&&!tz&&!tf){n.glareT=(n.glareT||0)-dt;if(n.talkTo&&n.talkT>0&&!n.talkTo.dead){face=n.talkTo.pos;if(!am&&!n.wr&&!n.ah&&!n.wf&&!n.order&&(n.st==='idle'||n.st==='guard'||n.kind==='bandit'||n.kind==='soldier'||n.kind==='family'))wx=wz=0}else if(n.glare&&n.glareT>0&&!n.glare.dead)face=n.glare.pos}
   // nobody stands still for ever or walks for ever: after a while standing they walk somewhere nearby, after a while walking they
   // stop and look about (not while fighting, fleeing in the open, driving, asleep, talking or dodging)
   if(n.stayT>0){n.stayT-=dt;if(!tp&&!tz&&!tf){wx=wz=0}}
   if(n.getIn>clockT&&n.bld&&!n.car&&!tp&&!tf&&!n.order){if(bIn(n.bld,n.pos.x,n.pos.z)&&Math.hypot(n.home.x-n.pos.x,n.home.z-n.pos.z)<3){n.getIn=0}else{const r=npcSteer(n,n.home.x,n.home.z);wx=r[0];wz=r[1];sp=3.2;face=null}}
-  if(!(tp||tz&&!n.hiding||tf||n.car||n.prone||n.sitting||n.tv||n.wr||n.ah||n.closingDoor||n.stayT>0||n.getIn>clockT||n.order&&n.order.k!=='rest'||n.st==='sleep'||n.lie>.5||n.dodgeT>0||n.investigate||am||n.shelter)){const want=Math.hypot(wx,wz)*sp,talking=n.talkT>0;
+  if(!(tp||tz&&!n.hiding||tf||n.car||n.prone||n.sitting||n.tv||n.wr||n.ah||n.wf||n.closingDoor||n.stayT>0||n.getIn>clockT||n.order&&n.order.k!=='rest'||n.st==='sleep'||n.lie>.5||n.dodgeT>0||n.investigate||am||n.shelter)){const want=Math.hypot(wx,wz)*sp,talking=n.talkT>0;
     if(n.restP>0){n.restP-=dt;wx=wz=0;if(!face)face=npcLookAbout(n,dt)}
     else if(n.walkTo&&!talking){const r=npcSteer(n,n.walkTo.x,n.walkTo.z);n.walkToT-=dt;if(r[2]<.9||n.walkToT<=0){n.walkTo=null;n.restP=R(3,7)}else{wx=r[0];wz=r[1];sp=n.kid?1.1:1.25;face=null}}
     else if(want<.2){n.moveT=0;if(!talking)n.stillT=(n.stillT||0)+dt;
@@ -10207,8 +10256,8 @@ function updateNPC(n,dt,night){
   else{n.walkTo=null;n.restP=0;n.stillT=0}
   if(!(tp||tz&&!n.hiding||tf||n.car)&&!n.order&&(n.swGo||Math.hypot(wx,wz)*sp<.2)){try{const L=npcSeekLight(n,dt);if(L){wx=L[0];wz=L[1];sp=L[2];if(L[3])face=L[3]}}catch(e){}} // (only when not already going somewhere)
   if(!n.car&&!n.prone){const[px,pz]=npcSpace(n,wx*sp,wz*sp);if(px||pz){const s2=Math.max(sp,1.2);wx=wx+px/s2;wz=wz+pz/s2;const m=Math.hypot(wx,wz);if(m>1){wx/=m;wz/=m}if(sp<1.2&&(Math.abs(px)+Math.abs(pz))>.05)sp=1.2}}
-  if(!n.car&&!n.climb&&!n.prone){n.prgT=(n.prgT||0)+dt;if(Math.hypot(wx,wz)*sp>.3){if(!n.prgP)n.prgP=n.pos.clone();if(n.prgT>3){const moved=n.pos.distanceTo(n.prgP);n.prgP.copy(n.pos);n.prgT=0;
-      if(moved<.6&&!tp&&!tf){n.stuckN=(n.stuckN|0)+1;if(n.st==='raid')npcQuit(n,'raid','got stuck on the way');if(n.stuckN>=2){n.stuckN=0;const hw=n.kid||n.sqz>0?.2:.3,h=n.kid?1.1:1.8;let best=null,bd=9;for(let a=0;a<16;a++){const an=a/16*6.283;for(const r of[.25,.4,.6]){const x=n.pos.x+Math.cos(an)*r,z=n.pos.z+Math.sin(an)*r;if(!hit(x,n.pos.y+.02,z,hw*1.15,h)){if(r<bd){bd=r;best=[x,z]}break}}}if(best){n.pos.x=best[0];n.pos.z=best[1]}} // (stuck twice running: step to the nearest open spot)
+  if(!n.car&&!n.climb&&!n.prone){n.prgT=(n.prgT||0)+dt;if(Math.hypot(wx,wz)*sp>.3){if(!n.prgP)n.prgP=n.pos.clone();if(n.prgT>3){const moved=n.pos.distanceTo(n.prgP);n.prgP.copy(n.pos);n.prgT=0;if(moved>=.6)n.stuckBig=0;
+      if(moved<.6&&!tp&&!tf){n.stuckN=(n.stuckN|0)+1;n.stuckBig=(n.stuckBig|0)+1;if(n.stuckBig>=4){n.stuckBig=0;npcRescue(n)}if(n.st==='raid')npcQuit(n,'raid','got stuck on the way');if(n.stuckN>=2){n.stuckN=0;const hw=n.kid||n.sqz>0?.2:.3,h=n.kid?1.1:1.8;let best=null,bd=9;for(let a=0;a<16;a++){const an=a/16*6.283;for(const r of[.25,.4,.6]){const x=n.pos.x+Math.cos(an)*r,z=n.pos.z+Math.sin(an)*r;if(!hit(x,n.pos.y+.02,z,hw*1.15,h)){if(r<bd){bd=r;best=[x,z]}break}}}if(best){n.pos.x=best[0];n.pos.z=best[1]}} // (stuck twice running: step to the nearest open spot)
         n.path=null;n.walkTo=null;n.wTgt=null;n.fleeP=null;if(n.tgt&&n.tgt.c)n.tgt.c.claim=null;if(n.st==='forage')n.tgt=null;if(n.st==='raid'){n.raid=null;n.st='return'}n.restP=R(2,4);n.probeT=0}}}else{n.prgT=0;n.prgP=null}}
   if(n.path&&n.path.L){const k=Math.round(n.path.tx)+','+Math.round(n.path.tz);if(n.goalK!==k){n.goalK=k;n.goalN=(n.goalN|0)+1}}
   if(!n.car&&!n.climb){const q=npcProbe(n,wx,wz);wx=q[0];wz=q[1];if(q[2]&&n.grounded&&(n.jumpCd||0)<=0){n.vel.y=7.6;n.jumpCd=.9}}
@@ -10223,7 +10272,7 @@ function updateNPC(n,dt,night){
   if(!n.climb){const hw=n.kid||n.sqz>0?.2:.3,h=n.prone?.6:n.kid?1.1:1.8,y=n.pos.y,st=VS+.02,gr=n.grounded,clear=(x,z)=>!hit(x,y,z,hw,h)||gr&&get(vc(x),vc(y+.1),vc(z))!==B.FURN&&(!hit(x,y+st,z,hw,h)&&!hit(n.pos.x,y+st,n.pos.z,hw,h))||(n.vel.y>3&&!hit(x,y+2*VS+.02,z,hw,h));
     const ax=n.vel.x*dt,az=n.vel.z*dt;if(ax&&!clear(n.pos.x+ax+Math.sign(ax)*.02,n.pos.z))n.vel.x=0;if(az&&!clear(n.pos.x+(n.vel.x?ax:0),n.pos.z+az+Math.sign(az)*.02))n.vel.z=0;
     if(!n.car&&npcCarAt(n.pos.x+n.vel.x*dt*3,n.pos.z+n.vel.z*dt*3,y)&&!npcCarAt(n.pos.x,n.pos.z,y)){n.vel.x=0;n.vel.z=0}}
-  if(n.sitting&&(tp||tz||tf||n.dead||n.wr||n.ah||n.chore==='wood'&&clockT>=(n.choreAt||0)||n.st!=='idle'&&!(n.st==='sleep'&&n.carNap))){n.sitting=null;if(n.carNap){if(n.carNap.napBy===n)n.carNap.napBy=null;n.carNap=null}if(n.tv&&n.bld&&n.bld.tvc){n.tv.ph='off'}}
+  if(n.sitting&&(tp||tz||tf||n.dead||n.wr||n.ah||n.wf||n.chore==='wood'&&clockT>=(n.choreAt||0)||n.st!=='idle'&&!(n.st==='sleep'&&n.carNap))){n.sitting=null;if(n.carNap){if(n.carNap.napBy===n)n.carNap.napBy=null;n.carNap=null}if(n.tv&&n.bld&&n.bld.tvc){n.tv.ph='off'}}
   if(n.sitting){n.pos.set(n.sitting.x,n.sitting.y,n.sitting.z);n.vel.set(0,0,0);n.grounded=true}
   // stuck inside a block (sunk into the ground at a pond's edge, say): lift them to the first free space above
   if(!n.sitting&&!n.climb&&!n.car){const hw=n.kid||n.sqz>0?.2:.3,h=n.prone?.6:n.kid?1.1:1.8;if(hit(n.pos.x,n.pos.y+.02,n.pos.z,hw*.9,h*.95)){for(let k=1;k<=8;k++){const y=(vc(n.pos.y)+k)*VS;if(!hit(n.pos.x,y+.01,n.pos.z,hw,h)){n.pos.y=y+.01;n.vel.y=0;break}}}}
