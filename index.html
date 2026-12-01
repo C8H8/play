@@ -9519,8 +9519,21 @@ function darkAt(x,y,z){const P={x,y,z};const ug=underground(P);if(!ug&&dayLight(
 function kidDark(n,dt){n.dkT=(n.dkT||0)-dt;if(n.dkT<=0){n.dkT=.8;n.inDark=darkAt(n.pos.x,n.pos.y+.8,n.pos.z)}if(!n.inDark)return null;
   const pa=kidParent(n,40);if(pa&&pa.pos.distanceTo(n.pos)<3.5)return null;if((n.fearT||0)<clockT){n.fearT=clockT+25000;npcSay(n,pick(["It's too dark in here...","I don't like the dark.",pa?`${npcFirst(pa)}? It's dark!`:"I want to go home..."]),3)}
   const tx=pa?pa.pos.x:n.home.x,tz=pa?pa.pos.z:n.home.z;const r=npcSteer(n,tx,tz);return r[2]>1.5?[r[0],r[1],2.3]:null}
-function npcWanderPt(n,rad){const h=n.home,fy=vc(n.pos.y+.05);for(let t=0;t<12;t++){const a=rng()*6.283,r=R(rad*.35,rad),x=h.x+Math.cos(a)*r,z=h.z+Math.sin(a)*r,vx=vc(x),vz=vc(z);
-    if(n.bld&&bIn(n.bld,h.x,h.z)!==bIn(n.bld,x,z))continue; // (stay on the same side of their own walls)
+// running from a zombie: to somewhere, on a path (not in a straight line into the nearest wall). Home if it's close (and once inside,
+// with the dead outside, they stay put and keep quiet); otherwise a spot they can reach well away from it, picked again every few seconds
+function npcFlee(n,z,dt){const b=n.bld,inN=b&&bIn(b,n.pos.x,n.pos.z),inZ=b&&bIn(b,z.pos.x,z.pos.z);n.hiding=!!(inN&&!inZ);
+  if(inN&&!inZ){const d=homeDoor(n);if(d&&d.open&&!d.gone&&Math.hypot(n.pos.x-(d.cells[0][0]+.5)*VS,n.pos.z-(d.cells[0][2]+.5)*VS)<3)toggleDoor0(d,null);n.fleeP=null;return[0,0,0,z.pos]}
+  n.fleeRT=(n.fleeRT||0)-dt;const P=n.fleeP;
+  if(!P||n.fleeRT<=0||Math.hypot(P.x-n.pos.x,P.z-n.pos.z)<1.5||Math.hypot(P.x-z.pos.x,P.z-z.pos.z)<6){n.fleeRT=2.5;n.fleeP=null;
+    if(b&&!inZ&&Math.hypot(n.home.x-n.pos.x,n.home.z-n.pos.z)<28&&Math.hypot(n.home.x-z.pos.x,n.home.z-z.pos.z)>3)n.fleeP={x:n.home.x,z:n.home.z};
+    else{const ax=n.pos.x-z.pos.x,az=n.pos.z-z.pos.z,a0=Math.atan2(az,ax),fy=vc(n.pos.y+.05);let best=null,bs=-1e9;
+      for(let i=0;i<12;i++){const a=a0+R(-1.2,1.2),r=R(9,16),x=n.pos.x+Math.cos(a)*r,zz=n.pos.z+Math.sin(a)*r,vx=vc(x),vz=vc(zz);let ok=false;for(const dy of[0,1,-1,2,-2])if(pfStand(vx,fy+dy,vz,false)){ok=true;break}if(!ok)continue;
+        const sc=Math.hypot(x-z.pos.x,zz-z.pos.z)-(n.kid&&darkAt(x,n.pos.y+1,zz)?6:0);if(sc>bs){bs=sc;best={x:(vx+.5)*VS,z:(vz+.5)*VS}}}
+      n.fleeP=best}}
+  const T=n.fleeP;if(!T){const dx=n.pos.x-z.pos.x,dz=n.pos.z-z.pos.z,l=Math.hypot(dx,dz)||1;return[dx/l,dz/l,n.kid?3.4:3]}
+  const r=npcSteer(n,T.x,T.z);return[r[0],r[1],n.kid?3.4:3]}
+function npcWanderPt(n,rad,c){const h=c||n.home,fy=vc(n.pos.y+.05);for(let t=0;t<12;t++){const a=rng()*6.283,r=R(rad*.35,rad),x=h.x+Math.cos(a)*r,z=h.z+Math.sin(a)*r,vx=vc(x),vz=vc(z);
+    if(n.bld&&bIn(n.bld,n.pos.x,n.pos.z)!==bIn(n.bld,x,z))continue; // (stay on the same side of their own walls)
     for(const dy of[0,1,-1,2,-2])if(pfStand(vx,fy+dy,vz,false)===1){if(n.kid&&darkAt((vx+.5)*VS,(fy+dy+2)*VS,(vz+.5)*VS))break; // (kids won't pick somewhere dark)
       return{x:(vx+.5)*VS,z:(vz+.5)*VS}}}return null}
 // a stop: a few seconds, sometimes a long while
@@ -9559,8 +9572,9 @@ function npcvTick(p,dt){p.creative=true;p.god=true;p.torch=false;try{p.light.int
   if(n&&(n.gone||n.dead&&(NPCV.deadT+=dt)>3.5)){const prev=n;npcvFollow(p,npcvPick(p,prev),prev);n=NPCV.n}
   if(!n){NPCV.emptyT+=dt;const c=npcvPick(p,null);if(c){npcvFollow(p,c,null);n=c}else{if(NPCV.emptyT>8){NPCV.emptyT=0;try{npcDevSpawn(p,'surv')}catch(e){}}npcvLabel();return}}
   NPCV.emptyT=0;if((NPCV.lblT-=dt)<=0){NPCV.lblT=.5;npcvLabel()}
-  // stand the (hidden) player where they are, so the world loads and fills in around them
-  p.pos.set(n.pos.x,n.pos.y,n.pos.z);p.vel.set(0,0,0);
+  // keep the (hidden) player 8 m over their head: close enough for the world to load round them, but not where the NPC bumps into
+  // them, turns to face them or greets them (stood inside the NPC, that shoved it about every frame: the jitter)
+  p.pos.set(n.pos.x,n.pos.y+8,n.pos.z);p.vel.set(0,0,0);
   const ry=n.car?n.car.yaw:n.g.rotation.y,ty=ry+Math.PI;let dy=ty-NPCV.yaw;dy=Math.atan2(Math.sin(dy),Math.cos(dy));NPCV.yaw+=dy*Math.min(1,dt*7);
   const tp=n.dead?-.9:n.lie>.3?.9*n.lie:-.06;NPCV.pitch+=(tp-NPCV.pitch)*Math.min(1,dt*4);
   const eye=(n.kid?.95:1.62)*(n.dead?Math.max(.25,1-NPCV.deadT*.6):1)*(1-(n.lie||0)*.75);
@@ -9686,6 +9700,7 @@ function updateNPC(n,dt,night){
   let tz=null,tzd=n.task==='guard'?30:n.unarmed||n.kid?24:16;for(const z of zombies){if(z.dead)continue;const d=z.pos.distanceTo(n.pos);if(d<tzd&&Math.abs(z.pos.y-n.pos.y)<3){tzd=d;tz=z}}
   let tp=null,tpd=n.kind==='bandit'?26:n.kind==='soldier'?40:30;for(const p of players){if(p.dead>0||p.creative||!npcHostileTo(n,p)||peaceful(n.kind==='bandit'||n.kind==='soldier'?n.kind:'surv'))continue;const d=p.pos.distanceTo(n.pos);if(d<tpd){tpd=d;tp=p}}
   n.seeT-=dt;if(n.seeT<=0){n.seeT=.5;n.sees=tp?canSee(n,tp):false}
+  if(tz&&!n.unarmed&&!n.kid){n.tzsT=(n.tzsT||0)-dt;if(n.tzsT<=0||n.tzsZ!==tz){n.tzsT=.5;n.tzsZ=tz;n.tzSee=canSee(n,tz)}if(!n.tzSee&&tzd>3)tz=null}
   if(n.unarmed||n.kid){if(tz){n.fleeZ=tz;n.fleeT=2.5}else if(n.fleeT>0&&n.fleeZ&&!n.fleeZ.dead&&n.fleeZ.pos.distanceTo(n.pos)<32){n.fleeT-=dt;tz=n.fleeZ;tzd=tz.pos.distanceTo(n.pos)}else n.fleeT=0}
   let tf=null,am=null;try{npcThreatTick(n,dt);tf=tp&&n.sees?null:npcFoe(n,dt);am=npcAmbushFor(n,night);if(tz&&canSee(n,tz))npcCallout(n)}catch(e){}
   let wx=0,wz=0,sp=1.6,face=null;
@@ -9701,7 +9716,7 @@ function updateNPC(n,dt,night){
   else if(tf&&!(tz&&tzd<5)){const r=npcFight(n,tf,dt);wx=r[0];wz=r[1];sp=r[2];face=r[3]}
   else if(tz&&n.kid&&n.rec&&n.rec.gun&&tzd<11&&!(tzd<3)){face=tz.pos;if(n.shootT<=0&&canSee(n,tz)){n.shootT=R(.9,2);const sx=R(-2,2),sz=R(-2,2);kidShot(n,tz.pos.x+sx,tz.pos.y+1,tz.pos.z+sz,false);if(rng()<.22){const dx=tz.pos.x-n.pos.x,dz=tz.pos.z-n.pos.z,l=Math.hypot(dx,dz)||1;hurtZombie(tz,24,{x:dx/l,z:dz/l},n.rec)}}}
   else if(tz&&!n.unarmed&&!n.kid&&npcWep(n).melee&&tzd<9){face=tz.pos;const dx=tz.pos.x-n.pos.x,dz=tz.pos.z-n.pos.z,l=Math.hypot(dx,dz)||1;if(tzd>1.5){wx=dx/l;wz=dz/l;sp=3.2}else npcMelee(n,tz,dt)}
-  else if(tz&&n.unarmed||tz&&n.kid){if(!n.kid&&tzd<1.6&&(n.pStuck||0)>.6)npcMelee(n,tz,dt);const dx=n.pos.x-tz.pos.x,dz=n.pos.z-tz.pos.z,l=Math.hypot(dx,dz)||1;wx=dx/l;wz=dz/l;sp=n.kid?3.6:3.2;face=null;
+  else if(tz&&n.unarmed||tz&&n.kid){if(!n.kid&&tzd<1.6&&(n.pStuck||0)>.6)npcMelee(n,tz,dt);const fr=npcFlee(n,tz,dt);wx=fr[0];wz=fr[1];sp=fr[2];face=fr[3]||null;
     if(n.kid)n.kidSY=.42;n.scream=(n.scream||0)-dt;if(n.scream<=0&&tzd<10){n.scream=R(4,8);sTone(n.kid?900:620,n.kid?1200:520,.4,.12,'triangle');for(const p of players)if(p.pos.distanceTo(n.pos)<35)msg(p,`${n.name} is screaming for help!`)}}
   else if(tz){face=tz.pos;if(tzd<3.2){const dx=n.pos.x-tz.pos.x,dz=n.pos.z-tz.pos.z,l=Math.hypot(dx,dz)||1;wx=dx/l;wz=dz/l;sp=3.4}
     if(!n.unarmed&&n.shootT<=0&&canSee(n,tz)){const W=npcWep(n);n.shootT=W.cool*R(.9,1.3);npcShot(n,tz.pos.x,tz.pos.y,tz.pos.z);if(rng()<.6){const dx=tz.pos.x-n.pos.x,dz=tz.pos.z-n.pos.z,l=Math.hypot(dx,dz)||1;hurtZombie(tz,W.dmg||34,{x:dx/l,z:dz/l},n.rec)}}}
@@ -9712,7 +9727,7 @@ function updateNPC(n,dt,night){
   else{if(n.kid)n.kidSY=.6;const hx=n.home.x-n.pos.x,hz=n.home.z-n.pos.z,hd=Math.hypot(hx,hz);
     for(const p of players)if(n.kind==='bandit'&&n.rec&&n.rec.friendly&&!n.hostileTo&&p.pos.distanceTo(n.pos)<6&&n.greet<=0){n.greet=80;msg(p,`${n.name}: "${pick(['Easy, friend. We just want to get by.','Guns are for the dead, not you. Need something?','Passing through? Stay close to the fire.'])}" (${p.k.use} to talk)`)}
     for(const p of players)if(n.kind==='family'&&p.pos.distanceTo(n.pos)<5&&n.greet<=0){n.greet=90;msg(p,`${n.name}: "${famLine(n)}" (${p.k.use} to talk)`)}
-    let cb=null;if(am){const r=npcSteer(n,am.pos.x,am.pos.z,true),d=Math.hypot(am.pos.x-n.pos.x,am.pos.z-n.pos.z);cb=d>3?[r[0],r[1],3.2]:[0,0,0]}else if(n.kind==='bandit'&&!night&&n.rec&&n.rec.camp&&hd<20&&!(n.hostileTo))cb=campBuild(n,dt);
+    let cb=null;if(am){const r=npcSteer(n,am.pos.x,am.pos.z,true),d=Math.hypot(am.pos.x-n.pos.x,am.pos.z-n.pos.z);cb=d>3?[r[0],r[1],3.2]:[0,0,0]}else if(n.kind==='bandit'&&!night&&n.rec&&n.rec.camp&&!n.rec.sewer&&hd<20&&!(n.hostileTo))cb=campBuild(n,dt);
     if(n.kind==='soldier')soldierTick(n,dt);
     if(cb){wx=cb[0];wz=cb[1];sp=cb[2]||0;if(cb[3])face=cb[3]}
     else if(hd>(night?4:n.kind==='family'?5:14)){const r=npcSteer(n,n.home.x,n.home.z);wx=r[0];wz=r[1]}else{const kd=n.kid?kidDark(n,dt):null;const w=kd||(night?null:npcIdleWander(n,dt,n.kind==='family'?4:n.kind==='soldier'?14:10,night));if(w){wx=w[0];wz=w[1];sp=w[2];if(w[3]&&!face)face=w[3]}}
@@ -9723,6 +9738,14 @@ function updateNPC(n,dt,night){
   try{const dg=npcDodge(n,dt);if(dg){wx=dg[0];wz=dg[1];sp=dg[2]}npcHomeWatch(n,dt);npcCraft(n,dt);
     const iv=n.investigate;if(iv&&!dg&&!tp&&!tz&&!tf){if(clockT>iv.t||Math.hypot(iv.x-n.pos.x,iv.z-n.pos.z)<1.5){n.investigate=null;if(n.bld&&!n.bld.sealed){n.task='fortify';npcSay(n,"I'll board that up.",2.5)}}else{const r=npcSteer(n,iv.x,iv.z);wx=r[0];wz=r[1];sp=3.6;face=null}}}catch(e){}
   if(!face&&!tp&&!tz&&!tf){n.glareT=(n.glareT||0)-dt;if(n.talkTo&&n.talkT>0&&!n.talkTo.dead){face=n.talkTo.pos;if(!am&&(n.st==='idle'||n.st==='guard'||n.kind==='bandit'||n.kind==='soldier'||n.kind==='family'))wx=wz=0}else if(n.glare&&n.glareT>0&&!n.glare.dead)face=n.glare.pos}
+  // nobody stands still for ever or walks for ever: after a while standing they walk somewhere nearby, after a while walking they
+  // stop and look about (not while fighting, fleeing in the open, driving, asleep, talking or dodging)
+  if(!(tp||tz&&!n.hiding||tf||n.car||n.st==='sleep'||n.lie>.5||n.dodgeT>0||n.investigate||am||n.shelter)){const want=Math.hypot(wx,wz)*sp,talking=n.talkT>0;
+    if(n.restP>0){n.restP-=dt;wx=wz=0;if(!face)face=npcLookAbout(n,dt)}
+    else if(n.walkTo&&!talking){const r=npcSteer(n,n.walkTo.x,n.walkTo.z);n.walkToT-=dt;if(r[2]<.9||n.walkToT<=0){n.walkTo=null;n.restP=R(3,7)}else{wx=r[0];wz=r[1];sp=n.kid?1.1:1.25;face=null}}
+    else if(want<.2){n.moveT=0;if(!talking)n.stillT=(n.stillT||0)+dt;if(n.stillT>(n.stillMax||(n.stillMax=R(5,12)))){n.stillT=0;n.stillMax=R(5,12);const P=npcWanderPt(n,n.hiding||n.bld&&bIn(n.bld,n.pos.x,n.pos.z)?3:6,n.pos);if(P){n.walkTo=P;n.walkToT=12}}}
+    else{n.stillT=0;n.moveT=(n.moveT||0)+dt;if(n.moveT>(n.moveMax||(n.moveMax=R(12,25)))){n.moveT=0;n.moveMax=R(12,25);n.restP=R(2,5)}}}
+  else{n.walkTo=null;n.restP=0;n.stillT=0}
   if(n.avoidT>0){n.avoidT-=dt;const m=Math.hypot(wx,wz);if(m>.05){const a=Math.atan2(wz,wx)+n.avoidS*1.1;wx=Math.cos(a)*m;wz=Math.sin(a)*m}}
   n.vel.x+=(wx*sp-n.vel.x)*Math.min(1,dt*8);n.vel.z+=(wz*sp-n.vel.z)*Math.min(1,dt*8);n.vel.y=Math.max(-18,n.vel.y-24*dt);
   if(n.wantUp&&ladderAt(n)){n.vel.y=3.4;n.grounded=true}else if(ladderAt(n)&&!n.grounded)n.vel.y=Math.max(n.vel.y,-1.5); // (climbing; and holding on rather than falling)
