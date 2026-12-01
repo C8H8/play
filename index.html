@@ -610,10 +610,21 @@ body:not(.touch) .stats,body.touch .hot .stats{grid-template-columns:repeat(2,1f
 /* the top bar's rows. Wide: the name and its line, the tabs in the middle, the coins and Hide UI, all on one row */
 #start:not(.uiOff) #stTabs::before{height:calc(56px + env(safe-area-inset-top))!important}#start.hasSub{padding-top:110px!important}
 /* narrow: the name and the coins move down to a second row of the bar (the tabs and Hide UI stay on the top one) */
-@media (max-width:599px){#stLogo{top:calc(56px + env(safe-area-inset-top))}#coinBadge{top:calc(56px + env(safe-area-inset-top))!important;right:env(safe-area-inset-right)!important}
-  #start:not(.uiOff) #stTabs::before{height:calc(112px + env(safe-area-inset-top))!important}#stSub{margin-top:56px!important}#start.hasSub{padding-top:166px!important}}
+/* the title and coins always stay in the bar: under 530px the title stacks on two lines, and if even that doesn't fit, the title and
+   tabs scale down together just enough (the coins never shrink) (--barZ, set below) */
+@media (max-width:529px){#stLogo{white-space:normal;width:min-content;height:56px;display:flex;align-items:center;line-height:22px;padding:0 8px}
+  #stTabs,#stLogo{zoom:var(--barZ,1)}
+  /* the bar itself stays 56px tall (the coins' height), with the smaller title, tabs and Hide UI centred in it */
+  #stLogo{height:calc(56px / var(--barZ,1))}#start:not(.uiOff) #stTabs::before{height:calc(56px / var(--barZ,1) + env(safe-area-inset-top))!important}
+  #stTabs{padding-top:calc((56px / var(--barZ,1) - 56px) / 2)!important}#hideUi{top:calc((56px / var(--barZ,1) - 56px) / 2)!important}
+  #coinBadge{right:calc(56px * var(--barZ,1) + env(safe-area-inset-right))!important}
+  #stSub{zoom:calc(1 / var(--barZ,1));margin-top:calc(28px * (1 - var(--barZ,1)) - 2px)!important} /* the sub-tabs are under the bar: they keep their size */}
 /* a world's name keeps at least 150px: where the row is too narrow for it and its buttons, the buttons go on a line of their own under it */
 #slots [data-pick]>label{min-width:150px;flex:1 1 150px!important}#slots [data-pick]>label+button{margin-left:auto}
+/* save buttons: gold, apart from Play (green), Quick play (purple) and Load a save (blue) */
+#slots button.wSv,#edOk{background-color:#7a5a14!important;border-color:#d8ac3c!important}#slots button.wSv:hover:not(:disabled),#edOk:hover{background-color:#946e1a!important;border-color:#f4cf6a!important}
+/* on a computer too, the stats ride on top of the hotbar (they're inside it), so it is always directly underneath them */
+body:not(.touch) .hot .stats{position:absolute!important;left:50%!important;right:auto!important;top:auto!important;bottom:calc(100% + 6px)!important;transform:translateX(-50%)!important;margin:0}
 </style></head><body>
 <script>
 // never zoom on phones, whatever is tapped. Browsers (iPhones especially) ignore user-scalable=no, so: a second tap within 350 ms is
@@ -876,6 +887,10 @@ body:not(.touch) .stats,body.touch .hot .stats{grid-template-columns:repeat(2,1f
   <div class="row" style="margin:0 0 10px"><button id="dpTabSetB">Settings</button><button id="dpTabFnB">Functions</button></div>
   <div id="dpTabFn" class="hidden"><label class="dpRow">Face nearest <span><select id="dpFaceK"><option value="sill">window sill</option><option value="window">window</option><option value="stop">stop sign</option><option value="yield">yield sign</option><option value="tlight">traffic light</option><option value="car">car</option><option value="zombie">zombie</option><option value="tree">tree</option><option value="brick">brick wall</option><option value="manhole">manhole</option></select> <button id="dpFace">Face</button></span></label>
   <p class="note" style="margin:2px 0 12px">Moves you to a good spot in front of the nearest one and turns you to look straight at it. You hover there until you press jump.</p>
+  <h4 style="margin:14px 0 6px">NPC testing</h4>
+  <label class="dpRow">Spawn beside me <span><select id="dpNpcK"><option value="surv">3 survivors</option><option value="fam">A family</option><option value="gang">A bandit gang (hostile)</option><option value="fgang">A drifter gang (friendly)</option><option value="mil">4 soldiers</option><option value="couple">2 survivors who'll fall for each other</option></select><button id="dpNpcGo" type="button">Spawn</button></span></label>
+  <div class="row" style="margin:0 0 6px;flex-wrap:wrap"><button id="dpNpcWar" type="button">Start a territory war</button><button id="dpNpcPeace" type="button">End all wars</button><button id="dpNpcLoot" type="button">Give nearest NPC a full sack</button><button id="dpNpcNight" type="button">Make it night</button><button id="dpKidGive" type="button">A parent gives the nearest kid a gun</button><button id="dpKidTake" type="button">The nearest kid takes a gun</button><button id="dpNpcBuild" type="button">Nearest survivor builds a house</button><button id="dpNpcClear" type="button">Remove spawned NPCs</button></div>
+  <p class="note" style="margin:2px 0 12px">Spawned NPCs stand a few metres away. A war picks two groups that are near you. A full sack makes any gang member who sees that NPC plan an ambush.</p>
   <div class="row" style="margin:0 0 6px"><button id="dpWxNow">Weather now</button><button id="dpHud">Hide HUD</button><button id="dpCarUn">Get car unstuck</button></div>
   <h4 style="margin:8px 0 4px">Cars and driving</h4>
   <div class="row" style="margin:0 0 6px;flex-wrap:wrap"><select id="dpSpawnT"></select><button id="dpSpawnV">Spawn in front of me</button><button id="dpFix">Repair + refuel my car</button><button id="dpRoll">Flip my car over</button></div>
@@ -899,6 +914,13 @@ body:not(.touch) .stats,body.touch .hot .stats{grid-template-columns:repeat(2,1f
   <label class="dpRow">Far view drawn as <select id="dpFarMode"><option value="mesh">3D terrain in the view</option><option value="sky">Picture on the sky (old)</option></select></label>
   <label class="dpRow">Show how AI cars are driving <select id="dpAiLines"><option value="0">Off</option><option value="1">On (route in yellow, chosen heading in cyan)</option></select></label>
   <label class="dpRow">My car's top speed <select id="dpVmul"><option value="1">Normal</option><option value="1.5">1.5x</option><option value="2">2x</option><option value="3">3x</option></select></label>
+  <label class="dpRow">NPC speech bubbles <select id="dpNtShow"><option value="1">On</option><option value="0">Off</option></select></label>
+  <label class="dpRow">NPC chatter <select id="dpNtRate"><option value="0">Off</option><option value="1">Normal</option><option value="3">Chatty</option><option value="8">Non-stop</option></select></label>
+  <label class="dpRow">NPC jobs <select id="dpNtTask"><option value="">Their own choice</option><option value="scavenge">Everyone scavenges</option><option value="guard">Everyone keeps watch</option><option value="fortify">Everyone makes their house zombie proof</option><option value="rest">Everyone rests</option></select></label>
+  <label class="dpRow">Gun pointed at an NPC: threatened after <select id="dpNtThreat"><option value=".25">0.25 s</option><option value=".5">0.5 s</option><option value="1">1 s</option><option value="2">2 s</option></select></label>
+  <label class="dpRow">Territory war each dawn <select id="dpNtWar"><option value="0">Never</option><option value=".25">25% chance</option><option value="1">Always</option></select></label>
+  <label class="dpRow">Gang ambushes <select id="dpNtAmb"><option value="0">Wait for night unless the mark is weak</option><option value="1">Go straight away</option></select></label>
+  <label class="dpRow">Survivors fall in love after <select id="dpNtLove"><option value="3">3 chats</option><option value="1">1 chat</option><option value="8">8 chats</option></select></label>
   <label class="dpRow">NPC drivers <select id="dpNpcMode"><option value="">As normal</option><option value="calm">All calm</option><option value="aggr">All aggressive (run you down)</option><option value="zhunt">All zombie hunters</option></select></label>
   <label class="dpRow">Unstick my car by itself <select id="dpAutoUn"><option value="0">Off</option><option value="1">On</option></select></label>
   <p class="note" style="margin:2px 0 12px">If the car you're driving is stuck (pressing the gas and going nowhere for a few seconds, flooded, or lying on its side or roof), it's lifted onto its wheels on clear ground nearby.</p>
@@ -2814,13 +2836,16 @@ function flSweepStep(ms){const t0=performance.now();pxBudget=600;pxBacklog=false
   while(k<ch.length&&performance.now()-t0<ms&&pxBudget>0){if(swI>=ch.length)swI=0;const r=ch[swI++];k++;if(PX_DONE.has(r)&&!r.children.length)continue;const mv=swEnt.has(r)||!!(r.userData&&r.userData.ent);
     try{r.traverse(o=>{pxMesh(o,mv);const ms_=o.isMesh&&o.material?(Array.isArray(o.material)?o.material:[o.material]):null;if(!ms_)return;
       for(const m of ms_)if(m.isMeshLambertMaterial&&m!==vmat&&m!==gmat&&!(m.userData&&m.userData.pxs)&&!m.userData.__pxsh){pxShadows(m);m.userData.__pxsh=1;m.needsUpdate=true}})}catch(e){}}}
-function flashUpdate(){for(const i of[0,1]){const p=players[i],U=FLU,on=p&&p.torch&&!p.vehicle&&!(p.dead>0)&&((p.batt??100)>0||p.creative);
-  if(!on){U['flOn'+i].value=0;continue}
-  const eye=p.cam.position;p.cam.getWorldDirection(_fd);_fr.set(-_fd.z,0,_fd.x);if(_fr.lengthSq()<1e-6)_fr.set(1,0,0);_fr.normalize();_fu.crossVectors(_fr,_fd).normalize();
+const _fs2=new V3();
+function flashUpdate(){let nf=[],ni=0;try{nf=npcFlashList()}catch(e){}for(const i of[0,1]){const p=players[i],U=FLU,on=p&&p.torch&&!p.vehicle&&!(p.dead>0)&&((p.batt??100)>0||p.creative);
+  let nn=null;if(!on){nn=nf[ni++]||null;if(!nn){U['flOn'+i].value=0;continue}}
+  // (an NPC's flashlight: held at chest height, pointing where they face and a little down, or at the zombie they're watching)
+  const eye=nn?_fs2.set(nn.pos.x,nn.pos.y+(nn.kid?.85:1.4),nn.pos.z):p.cam.position;
+  if(nn){const t=nn.flAt;if(t){_fd.set(t.x-eye.x,(t.y||nn.pos.y)+.6-eye.y,t.z-eye.z)}else{const a=nn.g.rotation.y;_fd.set(Math.sin(a),-.22,Math.cos(a))}if(_fd.lengthSq()<1e-6)_fd.set(0,-.2,1);_fd.normalize()}else p.cam.getWorldDirection(_fd);_fr.set(-_fd.z,0,_fd.x);if(_fr.lengthSq()<1e-6)_fr.set(1,0,0);_fr.normalize();_fu.crossVectors(_fr,_fd).normalize();
   // the lamp sits at your eye: every pixel you can see is one its rays reach, so nothing visible in the circle is left dark
   const src=_fs.copy(eye);
   U['flPos'+i].value.copy(src);U['flDir'+i].value.copy(_fd);U['flRt'+i].value.copy(_fr);U['flUp'+i].value.copy(_fu);
-  U['flOn'+i].value=(p.batt!=null&&p.batt<10&&!p.creative)?.5+Math.random()*.35:1;
+  U['flOn'+i].value=nn?1:(p.batt!=null&&p.batt<10&&!p.creative)?.5+Math.random()*.35:1;
   // ray grid across the cone: all of it when the view has moved (so the map never lags behind a turn), else a third of the rows a frame
   const F=FLT[i],tn=U.flTan.value,R_=U.flRange.value;F.f=((F.f|0)+1)%3;
   if(!F.raw){F.raw=new Float32Array(FLN*FLN).fill(R_);F.lp=new V3(1e9,0,0);F.ld=new V3()}
@@ -4393,7 +4418,7 @@ function hitGlassBlock(x,y,z,force,dir){const i=vi(x,y,z);let E=GLH.get(i);const
   if(!E.m){E.cv=document.createElement('canvas');E.cv.width=E.cv.height=16;E.tx=new THREE.CanvasTexture(E.cv);E.tx.magFilter=E.tx.minFilter=THREE.NearestFilter;E.tx.generateMipmaps=false;
     E.m=new THREE.Mesh(new THREE.BoxGeometry(VS+.006,VS+.006,VS+.006),new THREE.MeshLambertMaterial({map:E.tx,transparent:true,depthWrite:false,alphaTest:.1}));E.m.position.copy(c);E.m.renderOrder=3;scene.add(E.m)}
   glassCrackTex(E,R(.25,.75),R(.25,.75));shards(c,RI(2,4),1.5,dir);playAt(c,()=>sNoise(.2,2600,.5));return false}
-// broken glass that stays in the frame: spikes of glass along every edge that meets the frame, the middle gone
+// broken glass that stays in the frame: spikes of glass only along the edges that meet the frame, the middle gone
 function drawSpikes(x,w,h,mask,dep,rnd){x.clearRect(0,0,w,h);x.fillStyle='rgba(196,220,230,.62)';x.strokeStyle='rgba(235,245,250,.85)';x.lineWidth=1;
   // mask bits: 1 top, 2 right, 4 bottom, 8 left
   const edge=(bit,len,pt)=>{if(!(mask&bit))return;let t=0;while(t<len){const bw=2+rnd()*Math.max(3,len*.12),d=1+rnd()*dep,tm=t+bw*(.3+rnd()*.4);
@@ -4411,7 +4436,8 @@ function glassFrameShards(gone){const S=new Set(gone.map(([a,b,c])=>a+','+b+','+
   let axis=nz>nx?2:nx>nz?0:null;
   for(const[a,b,c]of gone){let ax=axis;if(ax==null)ax=!solid(a+1,b,c)&&!solid(a-1,b,c)?0:2;
     // in the pane's own plane: up/down, and the two sideways neighbours
-    const L=ax===0?[a,b,c-1]:[a-1,b,c],Rr=ax===0?[a,b,c+1]:[a+1,b,c];let mask=0;if(!has(a,b+1,c))mask|=1;if(!has(...Rr))mask|=2;if(!has(a,b-1,c))mask|=4;if(!has(...L))mask|=8;if(!mask)continue;
+    const L=ax===0?[a,b,c-1]:[a-1,b,c],Rr=ax===0?[a,b,c+1]:[a+1,b,c],fr=(q,r,t)=>{const v=get(q,r,t);return v!==0&&v!==B.GLASS&&solid(q,r,t)};
+    let mask=0;if(fr(a,b+1,c))mask|=1;if(fr(...Rr))mask|=2;if(fr(a,b-1,c))mask|=4;if(fr(...L))mask|=8;if(!mask)continue;
     const k=vi(a,b,c),old=GLB.get(k);if(old)scene.remove(old);const m=new THREE.Mesh(spikeGeo(),spikeMat(mask,RI(0,2)));m.position.set((a+.5)*VS,(b+.5)*VS,(c+.5)*VS);if(ax===0)m.rotation.y=Math.PI/2;
     m.renderOrder=3;m.userData.noPx=1;m.matrixAutoUpdate=false;m.updateMatrix();m.updateMatrixWorld(true);scene.add(m);GLB.set(k,m);
     if(GLB.size>300){const[k0,m0]=GLB.entries().next().value;scene.remove(m0);GLB.delete(k0)}}}
@@ -4419,6 +4445,11 @@ let _spkG=null;const spikeGeo=()=>_spkG||(_spkG=new THREE.PlaneGeometry(VS,VS));
 // jagged edges go when the hole is filled in again, or once you're far away
 function glbTick(dt){if(!GLB.size||(glbT-=dt)>0)return;glbT=2;const p=players[0];for(const[k,m]of GLB){const x=Math.floor(m.position.x/VS),y=Math.floor(m.position.y/VS),z=Math.floor(m.position.z/VS);
   if(get(x,y,z)!==0||(p&&Math.hypot(p.pos.x-m.position.x,p.pos.z-m.position.z)>160)){scene.remove(m);GLB.delete(k)}}}
+// stepping through a smashed window with glass spikes still in it: a small cut (now and then, not every frame)
+let glcT=0;function glassCutTick(dt){if(!GLB.size||(glcT-=dt)>0)return;glcT=.12;for(const p of players){if(p.dead>0||p.vehicle||p.creative)continue;p.glCut=(p.glCut||0)-.12;if(p.glCut>0)continue;
+    for(const m of GLB.values()){const dy=m.position.y-p.pos.y;if(dy<-.2||dy>1.9)continue;if(Math.hypot(m.position.x-p.pos.x,m.position.z-p.pos.z)>VS*.62)continue;
+      p.glCut=.9;damage(p,R(2,4),false,'bled out climbing through broken glass');try{bloody(p.vm.items[0],1)}catch(e){}try{sNoise(.05,4200,.2,'bandpass',8,.2)}catch(e){}
+      if(!p.glMsgT||clockT-p.glMsgT>15000){p.glMsgT=clockT;msg(p,'The broken glass cuts you. Clear the spikes or find another way.')}break}}}
 function breakGlass(x,y,z,dir){noise(new V3((x+.5)*VS,y*VS,(z+.5)*VS),26);const goneG=[];
   const st=[[x,y,z]],done=new Set();let n=0;
   while(st.length&&n<16){const[a,b,c]=st.pop();if(get(a,b,c)!==B.GLASS)continue;setv(a,b,c,0);n++;goneG.push([a,b,c]);glassUnCrack(vi(a,b,c));
@@ -4957,7 +4988,9 @@ const SND={
   boom:()=>{sNoise(.05,3000,1.4,'highpass',.7,.3);sNoise(2.4,420,2.2,'lowpass',.6,.9,true);sTone(70,24,1.4,.9,'sine',.6);sNoise(1.6,160,1.2,'lowpass',.7,.8,true,.25)},
   click:()=>{sNoise(.012,6000,.3,'highpass',1,0);sTone(2900,2600,.02,.08,'square',0)},
   // glass: many little shards, each its own bright ping
-  glass:()=>{sNoise(.06,3000,.7,'highpass',.7,.3);for(let i=0;i<10;i++){const d=R(0,.35);sNoise(R(.03,.08),R(3500,8000),R(.08,.2),'bandpass',12,.3,false,d)}},
+  glass:()=>{sNoise(.045,2600,1,'highpass',.6,.35);sNoise(.2,5200,.6,'bandpass',2.5,.45);sNoise(.09,900,.35,'lowpass',.8,.2);sTone(3100,2300,.07,.18,'square',.3);
+    for(let i=0;i<24;i++){const d=Math.pow(Math.random(),1.6)*.8;sNoise(R(.02,.07),R(3800,10000),R(.1,.3)*(1-d*.6),'bandpass',14,.45,false,d)}
+    for(let i=0;i<8;i++)sNoise(R(.03,.09),R(6000,11500),R(.06,.14),'bandpass',22,.55,false,R(.55,1.25))},
   // a door: the hinge creak (a stick-slip squeal) and a woody knock
   creak:()=>{sVoice(R(160,220),R(120,150),.4,.15,R(500,700),1400,.2,.05);sNoise(.06,260,.3,'lowpass',.8,.1,true,.32)},
   // footsteps by surface
@@ -6806,12 +6839,16 @@ function hordeTick(){hordeF++;grassTick();if(!players.length)return;let zb=0;
 function updateZombie(z,dt,night){
   if(z.tumble){tumbleTick(z,dt);return}
   if(z.dead){z.dead+=dt;if(!z.ro)z.g.rotation.x=z.crawl?1.45:-Math.min(1,z.dead*3)*Math.PI/2;if(z.dead>7)z.pos.y-=dt*.4;if(z.dead>10){scene.remove(z.g);z.gone=true}return}
-  let tgt=null,bd=1e9;
-  if(!peaceful('z'))for(const p of players){if(p.dead>0||p.creative||Math.abs(p.pos.y-z.pos.y)>4)continue;const d=Math.hypot(p.pos.x-z.pos.x,p.pos.y-z.pos.y,p.pos.z-z.pos.z);if(d<bd){bd=d;tgt=p}}
-  for(const n of npcs){if(n.dead||n.kid||Math.abs(n.pos.y-z.pos.y)>4)continue;const d=n.pos.distanceTo(z.pos);if(d<bd&&d<20){bd=d;tgt=n}}
+  // the easiest target in reach, not just the nearest: distance scaled by how easy a meal they are (see zEase)
+  let tgt=null,bd=1e9,bs=1e9;
+  if(!peaceful('z'))for(const p of players){if(p.dead>0||p.creative||Math.abs(p.pos.y-z.pos.y)>4)continue;const d=Math.hypot(p.pos.x-z.pos.x,p.pos.y-z.pos.y,p.pos.z-z.pos.z),sc=d*zEase(z,p);if(sc<bs){bs=sc;bd=d;tgt=p}}
+  for(const n of npcs){if(n.dead||n.kid||Math.abs(n.pos.y-z.pos.y)>4)continue;const d=n.pos.distanceTo(z.pos);if(d>=20)continue;const sc=d*zEase(z,n);if(sc<bs){bs=sc;bd=d;tgt=n}}
+  if(tgt)z.lastTgt=tgt;
   // detection: must be inside range AND able to see you (or right next to you); gives up once you're well out of range
   const detect=night?ZR.night:ZR.day,lose=detect*1.45;let wx=0,wz=0;
-  if(tgt){z.seeT-=dt;if(z.seeT<=0){z.seeT=R(.3,.5);z.sees=bd<4||(bd<detect&&canSee(z,tgt))}
+  if(tgt){z.seeT-=dt;if(z.seeT<=0){z.seeT=R(.3,.5);z.sees=bd<1.6||(bd<detect&&canSee(z,tgt));
+      // can't see them, but can hear them: through a thin wall (glass, planks, a door, drywall) or a gap; it heads for the sound and bangs on what's in the way
+      z.hears=!z.sees&&zHear(z,tgt,bd,night);if(z.hears&&!z.chasing){z.alert=tgt.pos.clone();z.alertT=Math.max(z.alertT||0,5)}}
     if(!z.chasing&&z.sees&&bd<detect){z.chasing=true;z.alertT=0}
     if(z.chasing){if(bd>lose||tgt.sleeping&&bd>6){z.chasing=false;z.alert=tgt.pos.clone();z.alertT=6}else if(z.sees)z.lastSeen=tgt.pos.clone()}}
   else z.chasing=false;
@@ -6852,6 +6889,21 @@ function updateZombie(z,dt,night){
 
 // zombie senses + block breaking
 const ZR={day:22,night:34};
+// how easy a target looks to a zombie (lower is easier): no weapon, hurt, asleep or lying down all make them easier; someone in a car
+// is hard to get at. The one it's already after gets a little preference so it doesn't keep switching
+function zEase(z,t){let f=1;if(t.npc){if(t.unarmed)f*=.6;if(t.st==='sleep'||t.lie>.5)f*=.6;f*=.6+.4*clamp((t.hp||0)/85,0,1)}
+  else{if(t.vehicle)f*=1.8;f*=.6+.4*clamp((t.hp??100)/100,0,1);if(t.sleeping)f*=.6;if(t.tool===1)f*=1.1;if(t.crouch)f*=1.1}
+  if(z.lastTgt===t)f*=.85;return f}
+// hearing: within earshot (further at night, further still if they're running, less if crouching), with nothing thicker than one thin
+// block between them on at least one of a few lines (so a gap, an open door or a window counts as an opening)
+const THINB=new Set([B.GLASS,B.PLANK,B.DOOR,B.FRAME,B.WALL,B.FURN]);
+function zHear(z,t,bd,night){const v=t.vel?Math.hypot(t.vel.x,t.vel.z):0,loud=v>4.5?1.5:t.crouch?.55:v<.3?.75:1,R_=(night?16:11)*loud;if(bd>R_)return false;
+  const e=new V3(z.pos.x,z.pos.y+1.5,z.pos.z),sx=-(t.pos.z-z.pos.z)/(bd||1),sz=(t.pos.x-z.pos.x)/(bd||1);
+  for(const[o,h]of[[0,1.4],[0,.5],[.7,1.1],[-.7,1.1]]){const tp=new V3(t.pos.x+sx*o,t.pos.y+h,t.pos.z+sz*o),d=tp.clone().sub(e),L=d.length();if(L<.01)return true;d.multiplyScalar(1/L);
+    let cost=0,o2=e,left=L;for(let i=0;i<4;i++){const hh=rayVox(o2,d,left);if(!hh||hh.t>=left-.25)break;const b=get(hh.x,hh.y,hh.z);cost+=THINB.has(b)||LEAFB.has(b)?1:9;if(cost>1)break;
+      const st=hh.t+VS*1.05;o2=o2.clone().addScaledVector(d,st);left-=st;if(left<=0)break}
+    if(cost<=1)return true}
+  return false}
 function canSee(z,p){
   const e=new V3(z.pos.x,z.pos.y+1.6,z.pos.z),t=new V3(p.pos.x,p.pos.y+1.5,p.pos.z),d=t.clone().sub(e),L=d.length();if(L<.01)return true;d.multiplyScalar(1/L);
   for(let i=0,o=e;i<3;i++){const h=rayVox(o,d,L);if(!h||h.t>=L-.3)return true;if(get(h.x,h.y,h.z)!==B.GLASS)return false;o=o.clone().addScaledVector(d,h.t+.3)}return false;
@@ -6863,8 +6915,8 @@ for(let id=CHIP0;id<RUB0+RUBN;id++)TOUGH[id]=isRub(id)?Math.max(2,Math.round(TOU
 const blockDmg=new Map();
 function breakTarget(z,wx,wz){if(MENU_SIM)return;
   const fy=vc(z.pos.y+.05),cols=[];for(const o of[-.25,.25]){const fx=vc(z.pos.x+wx*.55-wz*o),fz=vc(z.pos.z+wz*.55+wx*o);if(!cols.some(c=>c[0]===fx&&c[1]===fz))cols.push([fx,fz])}
-  for(const dy of[2,1,3,0])for(const[fx,fz]of cols){const b=get(fx,fy+dy,fz);if(b===B.DOOR||TOUGH[b])return[fx,fy+dy,fz]}
-  return null;
+  let best=null,bt=1e9;for(const dy of[2,1,3,0])for(const[fx,fz]of cols){const b=get(fx,fy+dy,fz);if(!(b===B.DOOR||TOUGH[b]))continue;const t=b===B.DOOR?10:b===B.GLASS?.5:TOUGH[b];if(t<bt){bt=t;best=[fx,fy+dy,fz]}}
+  return best; // (the weakest block in the way: glass before the wall round it)
 }
 function dropRubble(x,y,z,b){let yy=y;while(yy>0&&get(x,yy-1,z)===0)yy--;const u=get(x,yy-1,z);if(get(x,yy,z)===0&&u&&!SH[u]&&u!==B.GLASS&&u!==B.FURN&&u!==B.LADDER&&(BASE_OF[b]||CHIPM.includes(b)))setBlock(x,yy,z,rubOf(b,x,z))}
 function hitBlock(x,y,z,b,dmg){if(MENU_SIM)return;
@@ -6887,8 +6939,8 @@ function updHud(p){
   h.hurt.style.opacity=Math.min(.9,p.flash*1.5+(p.hp<25?.35:0));
   // the picked item's name, shown for a moment over the hotbar when you pick a slot, then fading away
   {const hn=h.hn||(h.hn=h.el.querySelector('.hotName'));if(hn){if(h.hnT!==p.hotNameT){h.hnT=p.hotNameT;hn.textContent=hotView(p,p.hot[p.hsel]).name;const r=hn.parentElement.getBoundingClientRect();hn.classList.toggle('below',r.top+r.height/2<innerHeight/2)}hn.classList.toggle('show',performance.now()-(p.hotNameT||-1e9)<1800)}}
-  // phones: the stat bars sit in one row right above the hotbar, exactly its width (they're moved inside it; back out on a computer)
-  {const st=h.stEl||(h.stEl=h.el.querySelector('.stats')),hb=h.slots[0]&&h.slots[0].parentElement,want=isTouch?hb:h.el;if(st&&want&&st.parentElement!==want){want.appendChild(st);if(!isTouch){h.stWv=0}else st.style.removeProperty('width')}}
+  // the stat bars sit right above the hotbar, exactly its width (they're moved inside it, so the hotbar is always directly under them)
+  {const st=h.stEl||(h.stEl=h.el.querySelector('.stats')),hb=h.slots[0]&&h.slots[0].parentElement,want=hb;if(st&&want&&st.parentElement!==want){want.appendChild(st);if(!isTouch){h.stWv=0}else st.style.removeProperty('width')}}
   // the stat bars span exactly the hotbar's width (it changes with the window)
   if(!isTouch){const st=h.stW||(h.stW=h.el.querySelector('.stats')),hb=h.slots[0]&&h.slots[0].parentElement;if(st&&hb){const w=hb.offsetWidth;if(w&&w!==h.stWv){h.stWv=w;st.style.setProperty('width',w+'px','important')}}}
   {const N=pockets(p);if(h.pkN!==N){h.pkN=N;
@@ -7637,7 +7689,7 @@ function initPicEd(){const pal=$('#picPal');pal.innerHTML=PAL.map((c,i)=>`<b dat
        set:[['cust','Customize settings'],['bug','Report a bug'],['dev','Dev mode']]};
      const cur={main:'play',login:'view',set:'cust'};let tab='main';
      // each sub-category is a pixel icon (12x12, scaled up crisp; '#' the icon's colour, 'o' and 'x' a coin's rim and $), named on hover
-     const SICO={play:["            ", "   #        ", "   ##       ", "   ###      ", "   ####     ", "   #####    ", "   #####    ", "   ####     ", "   ###      ", "   ##       ", "   #        ", "            "],how:["    ####    ", "   ##  ##   ", "  ##    ##  ", "        ##  ", "       ##   ", "      ##    ", "     ##     ", "     ##     ", "            ", "     ##     ", "     ##     ", "            "],updates:["  ########  ", "  #      #  ", "  # #### #  ", "  #      #  ", "  # #### #  ", "  #      #  ", "  # ###  #  ", "  #      #  ", "  # #### #  ", "  #      #  ", "  ########  ", "            "],view:["############", "#          #", "#    ##    #", "#   ####   #", "#   ####   #", "#    ##    #", "#  ######  #", "# ######## #", "# ######## #", "#          #", "############", "            "],avatar:["   ##  ##   ", " ########## ", "############", "############", "#  ######  #", "   ######   ", "   ######   ", "   ######   ", "   ######   ", "   ######   ", "   ######   ", "            "],coins:["   oooooo   ", "  o######o  ", " o####x###o ", " o##xxxxx#o ", " o##x#x###o ", " o##xxxxx#o ", " o####x#x#o ", " o##xxxxx#o ", " o####x###o ", "  o######o  ", "   oooooo   ", "            "],cust:["            ", "   ##       ", "############", "   ##       ", "            ", "       ##   ", "############", "       ##   ", "            ", "  ##        ", "############", "  ##        "],bug:["#   ####   #", " # ###### # ", "  ########  ", "# ## ## ## #", " ### ## ### ", "  ###  ###  ", "# ######## #", " # ###### # ", "   ######   ", "  # #### #  ", " #   ##   # ", "            "],dev:["            ", "############", "#          #", "# #        #", "#  #       #", "#   #      #", "#  #       #", "# #  ####  #", "#          #", "############", "            ", "            "]},sIco=new Map();
+     const SICO={play:["            ", " ##         ", " ####       ", " ######     ", " ########   ", " ########## ", " ########## ", " ########   ", " ######     ", " ####       ", " ##         ", "            "],how:["    ####    ", "   ##  ##   ", "  ##    ##  ", "        ##  ", "       ##   ", "      ##    ", "     ##     ", "     ##     ", "            ", "     ##     ", "     ##     ", "            "],updates:["  ########  ", "  #      #  ", "  # #### #  ", "  #      #  ", "  # #### #  ", "  #      #  ", "  # ###  #  ", "  #      #  ", "  # #### #  ", "  #      #  ", "  ########  ", "            "],view:["############", "#          #", "#    ##    #", "#   ####   #", "#   ####   #", "#    ##    #", "#  ######  #", "# ######## #", "# ######## #", "#          #", "############", "            "],avatar:["   ##  ##   ", " ########## ", "############", "############", "#  ######  #", "   ######   ", "   ######   ", "   ######   ", "   ######   ", "   ######   ", "   ######   ", "            "],coins:["   oooooo   ", "  o######o  ", " o####x###o ", " o##xxxxx#o ", " o##x#x###o ", " o##xxxxx#o ", " o####x#x#o ", " o##xxxxx#o ", " o####x###o ", "  o######o  ", "   oooooo   ", "            "],cust:["            ", "   ##       ", "############", "   ##       ", "            ", "       ##   ", "############", "       ##   ", "            ", "  ##        ", "############", "  ##        "],bug:["#   ####   #", " # ###### # ", "  ########  ", "# ## ## ## #", " ### ## ### ", "  ###  ###  ", "# ######## #", " # ###### # ", "   ######   ", "  # #### #  ", " #   ##   # ", "            "],dev:["            ", "############", "#          #", "# #        #", "#  #       #", "#   #      #", "#  #       #", "# #  ####  #", "#          #", "############", "            ", "            "]},sIco=new Map();
      const subIco=(k,on)=>{const key=k+on;if(sIco.has(key))return sIco.get(key);const cv=document.createElement('canvas');cv.width=cv.height=12;const x=cv.getContext('2d');
        const C={'#':k==='coins'?'#e8b830':on?'#ebe6d8':'#a9a393',o:'#8a5a10',x:'#6a4008'};SICO[k].forEach((r,j)=>{for(let i=0;i<12;i++)if(C[r[i]]){x.fillStyle=C[r[i]];x.fillRect(i,j,1,1)}});
        const u=cv.toDataURL();sIco.set(key,u);return u};
@@ -9000,20 +9052,32 @@ function nearestStash(p,r){let best=null,bd=r;for(const s of stashes){const d=s.
 function raidStash(p,s){const n=Object.values(s.items).reduce((a,b)=>a+b,0);for(const[k,q]of Object.entries(s.items))p.inv[k]+=q;s.items={};SND.pick();msg(p,`Took ${n} items from the stash`);
   const o=s.owner;if(o&&!o.dead&&o.pos.distanceTo(p.pos)<22&&canSee(o,p)){o.hostileTo=p;msg(p,`${o.name} saw that! They're coming for you.`)}}
 function survivorAI(n,dt,night){ // returns [wx,wz,speed,faceTarget]
-  const home=n.home;if(night&&!n.owl&&n.st!=='sleep')n.st='return';if(!night&&n.st==='sleep'){n.st='idle';n.stT=R(4,10)}
+  const home=n.home;if(night&&!n.owl&&n.st!=='sleep'&&n.st!=='return'&&!(n.task==='guard'&&!n.unarmed)&&!(n.wakeT>0))n.st='return';n.wakeT=(n.wakeT||0)-dt;if(!night&&n.st==='sleep'){n.st='idle';n.stT=R(4,10)}
   n.stT-=dt;
-  if(n.st==='sleep'){const[wx,wz,d]=npcSteer(n,home.x,home.z);if(d>.8)return[wx,wz,1.5];n.lie=Math.min(1,n.lie+dt*2);return[0,0,0]}
+  if(n.st==='sleep'&&n.lie<.5){const r=npcSwitchTick(n,false);if(r)return r}
+  if(n.st==='sleep'){const bd=npcBed(n),tx=bd?bd[0]:home.x,tz=bd?bd[2]:home.z;const[wx,wz,d]=npcSteer(n,tx,tz);if(d>(bd?.6:.8))return[wx,wz,1.5];n.lie=Math.min(1,n.lie+dt*2);return[0,0,0]}
   n.lie=Math.max(0,n.lie-dt*3);
   if(n.st==='return'){const[wx,wz,d]=npcSteer(n,home.x,home.z);
     if(d<1.4){if(n.carry){const s=stashFor(n);for(const[k,q]of Object.entries(n.carry))s.items[k]=(s.items[k]||0)+q;n.carry=null;n.sack.visible=false}
-      n.st=night&&!n.owl?'sleep':'idle';n.stT=R(8,18);return[0,0,0]}return[wx,wz,2.4]}
+      n.st=night&&!n.owl&&!(n.task==='guard'&&!n.unarmed)?'sleep':'idle';n.stT=R(8,18);if(n.st==='idle'&&n.task==='scavenge')npcSetTask(n,npcNextTask(n,night));return[0,0,0]}return[wx,wz,2.4]}
   if(n.st==='idle'){
-    if(n.fixT>0)n.fixT-=dt;else if(bIn(n.bld||{x0:0,x1:-1,z0:0,z1:-1},n.pos.x,n.pos.z)||!n.bld){n.fixT=R(14,24);if(npcFortify(n)){n.hammer=.6}}
+    if(n.wantBuild&&!night){n.wantBuild=0;shelterStart(n)}if(n.shelter&&!night){const r=shelterTick(n,dt);if(r)return r}
+    if(night&&n.bld&&bIn(n.bld,n.pos.x,n.pos.z)){const r=npcSwitchTick(n,true);if(r)return r}
+    if(!n.task)npcSetTask(n,npcNextTask(n,night),true);const fort=n.task==='fortify';
+    if(n.fixT>0)n.fixT-=dt;else if(bIn(n.bld||{x0:0,x1:-1,z0:0,z1:-1},n.pos.x,n.pos.z)||!n.bld){n.fixT=fort?R(2,3.5):R(14,24);
+      if(npcFortify(n)){n.hammer=.6}else if(fort){if(n.bld)n.bld.sealed=true;npcConvo([[n,pick(["That's the last plank. This place is zombie proof now.","Every window's boarded. Let them try."])]]);npcSetTask(n,npcNextTask(n,night))}}
+    if(n.stT<=0&&n.task==='guard'){n.st='guard';n.stT=R(70,130);n.gi=0;n.gw=0;return[0,0,0]}
+    if(n.stT<=0&&(n.task!=='scavenge'||night)){n.stT=R(8,14);if(n.task==='rest'&&rng()<.5)npcSetTask(n,npcNextTask(n,night))}
+    if(n.stT<=0&&n.unarmed){n.tgt=null;n.raid=null;n.st='forage';n.stT=R(50,90)}
     if(n.stT<=0){n.tgt=null;const roll=rng();let car=null;
       if(n.driver&&roll<.45)for(const v of vehicles)if(npcCarUsable(v)&&v.pos.distanceTo(n.pos)<40&&(!car||v.pos.distanceTo(n.pos)<car.pos.distanceTo(n.pos)))car=v;
       if(car){n.st='tocar';n.tgtCar=car;n.stT=40}else if(roll<.75&&(n.raid={h:raidTarget(n),t:0}).h){n.st='raid';n.stT=80}else{n.raid=null;n.st='forage';n.stT=R(80,140)}}
     const[wx,wz,d]=npcSteer(n,home.x+Math.sin(performance.now()/4000+n.ph)*1.5,home.z+Math.cos(performance.now()/5000+n.ph)*1.5);return d>1.2?[wx,wz,1.2]:[0,0,0]}
   if(n.st==='raid'){if(!n.raid||n.stT<=0){n.raid=null;n.st='return';return[0,0,0]}return raidTick(n,dt)}
+  // keeping watch: round a few spots by the door, stopping to look out at each; when the watch is over, on to the next job
+  if(n.st==='guard'){if(n.stT<=0||n.unarmed&&night){n.st='idle';n.stT=R(2,5);npcSetTask(n,npcNextTask(n,night));return[0,0,0]}
+    const P=guardPts(n),g=P[(n.gi|0)%P.length],[wx,wz,d]=npcSteer(n,g[0],g[1]);if(d>1)return[wx,wz,1.7];n.gw=(n.gw||0)+dt;if(n.gw>4.5){n.gw=0;n.gi=(n.gi|0)+1}
+    const a=n.ph+(n.gi|0)*2.1;return[0,0,0,{x:n.pos.x+Math.sin(a)*10,z:n.pos.z+Math.cos(a)*10}]}
   if(n.st==='tocar'){const v=n.tgtCar;if(!npcCarUsable(v)||n.stT<=0){n.st='forage';n.stT=R(60,100);return[0,0,0]}
     const c=Math.cos(v.yaw),sn=Math.sin(v.yaw),sd=v.Wd/2+.6,tx=v.pos.x+sd*c,tz=v.pos.z-sd*sn,[wx,wz,d]=npcSteer(n,tx,tz);if(d<1.3){npcEnterCar(n,v);return[0,0,0]}return[wx,wz,2.6]}
   // forage: crates, carcasses / bags, animals to hunt; otherwise roam
@@ -9021,9 +9085,9 @@ function survivorAI(n,dt,night){ // returns [wx,wz,speed,faceTarget]
     if(n.stT<=0||(n.carry&&Object.values(n.carry).reduce((a,b)=>a+b,0)>=4)){n.st='return';return[0,0,0]}
     if(!n.tgt||n.tgt.gone||(n.tgt.c&&n.tgt.c.looted)||(n.tgt.b&&!bags.includes(n.tgt.b))||(n.tgt.a&&n.tgt.a.gone)){
       n.tgt=null;let bd=70;
-      for(const c of crates){if(c.looted||c.claim&&c.claim!==n)continue;const d=c.pos.distanceTo(n.pos);if(d<bd&&Math.abs(c.pos.y-n.pos.y)<3){bd=d;n.tgt={c,pos:c.pos}}}
+      if(n.unarmed)bd=35;const zNear=q=>n.unarmed&&zombies.some(z=>!z.dead&&z.pos.distanceTo(q)<14);for(const c of crates){if(c.looted||c.claim&&c.claim!==n||zNear(c.pos))continue;const d=c.pos.distanceTo(n.pos);if(d<bd&&Math.abs(c.pos.y-n.pos.y)<3){bd=d;n.tgt={c,pos:c.pos}}}
       for(const b of bags){const d=b.pos.distanceTo(n.pos);if(d<bd*.8){bd=d;n.tgt={b,pos:b.pos}}}
-      for(const a of animals){if(a.dead||a.A.hostile===true)continue;const d=a.pos.distanceTo(n.pos);if(d<Math.min(bd,45)){bd=d;n.tgt={a,pos:a.pos}}}
+      if(!n.unarmed)for(const a of animals){if(a.dead||a.A.hostile===true)continue;const d=a.pos.distanceTo(n.pos);if(d<Math.min(bd,45)){bd=d;n.tgt={a,pos:a.pos}}}
       if(!n.tgt){const ang=rng()*6.283,r=R(20,45);n.tgt={pos:new V3(home.x+Math.cos(ang)*r,home.y,home.z+Math.sin(ang)*r),roam:true}}
       if(n.tgt.c)n.tgt.c.claim=n}
     const t=n.tgt,[wx,wz,d]=npcSteer(n,t.pos.x,t.pos.z);
@@ -9038,6 +9102,241 @@ function survivorAI(n,dt,night){ // returns [wx,wz,speed,faceTarget]
   return[0,0,0];
 }
 
+// ---------------- what NPCs say: a speech bubble over their head (a sprite, so every split-screen view sees it), their tasks
+// (scavenge, keep watch, make the house zombie proof, rest) and the little conversations they have with each other
+const NPC_TALK={on:true,rate:1,show:true,force:'',threat:.5};
+try{const s=JSON.parse(localStorage.getItem('deadground-npctalk')||'{}');for(const k in s)if(k in NPC_TALK)NPC_TALK[k]=s[k]}catch(e){}
+function npcTalkSave(){try{localStorage.setItem('deadground-npctalk',JSON.stringify(NPC_TALK))}catch(e){}}
+function npcFirst(n){return String(n.name||'').replace(/^(Pvt|Cpl|Sgt|Spc|Lt)\. /,'').split(' ')[0]||'friend'}
+function bubWrap(t,max){const w=String(t).split(/\s+/),L=[];let l='';for(const x of w){if(l&&(l+' '+x).length>max){L.push(l);l=x}else l=l?l+' '+x:x}if(l)L.push(l);
+  if(L.length>3){L.length=3;L[2]=L[2].replace(/.{0,3}$/,'...')}return L}
+function npcSay(n,text,dur){if(!NPC_TALK.show||!n||n.dead||n.gone||!n.g)return;if(!MENU_SIM&&!players.some(p=>p.pos.distanceTo(n.pos)<45))return;
+  npcBubOff(n);const L=bubWrap(text,24),c=document.createElement('canvas');let x=c.getContext('2d');const F='16px DGPixel,monospace';x.font=F;
+  const tw=Math.ceil(Math.max(...L.map(l=>x.measureText(l).width))),w=tw+14,bh=L.length*16+10,h=bh+6;c.width=w;c.height=h;x=c.getContext('2d');
+  x.fillStyle='#1a1710';x.fillRect(0,0,w,bh);x.fillStyle='#f4ecd8';x.fillRect(2,2,w-4,bh-4);
+  const m=w>>1;x.fillStyle='#1a1710';x.fillRect(m-6,bh-2,12,2);x.fillRect(m-4,bh,8,2);x.fillRect(m-2,bh+2,4,2);x.fillRect(m-1,bh+4,2,2);
+  x.fillStyle='#f4ecd8';x.fillRect(m-4,bh-2,8,2);x.fillRect(m-2,bh,4,2);
+  x.font=F;x.textBaseline='top';x.fillStyle='#1a1710';L.forEach((l,i)=>x.fillText(l,7,6+i*16));
+  const tx=new THREE.CanvasTexture(c);tx.magFilter=tx.minFilter=THREE.NearestFilter;tx.generateMipmaps=false;
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true,depthWrite:false,depthTest:false,fog:false}));sp.renderOrder=999;n.g.add(sp);
+  n.bub={sp,tx,w,h,life:dur||Math.min(6,2.4+String(text).length*.05),text};npcBubPlace(n)}
+function npcBubOff(n){const b=n.bub;if(!b)return;n.g.remove(b.sp);b.tx.dispose();b.sp.material.dispose();n.bub=null}
+function npcBubPlace(n){const b=n.bub,K=.013,sx=n.g.scale.x||1,sy=n.g.scale.y||1,head=n.kid?1.25:2.05;b.sp.scale.set(b.w*K/sx,b.h*K/sy,1);b.sp.position.set(0,(head+b.h*K/2)/sy,0)}
+function npcBubTick(n,dt){
+  if(n.sayQ&&n.sayQ.length){for(const q of n.sayQ)q.d-=dt;const due=n.sayQ.filter(q=>q.d<=0);n.sayQ=n.sayQ.filter(q=>q.d>0);for(const q of due)npcSay(n,q.t,q.dur)}
+  const b=n.bub;if(!b)return;if(n.dead||n.lie>.5){npcBubOff(n);return}b.life-=dt;if(b.life<=0){npcBubOff(n);return}b.sp.material.opacity=Math.min(1,b.life*3);npcBubPlace(n)}
+// line after line, alternating speakers; each waits for the one before
+function npcConvo(lines){let t=0;for(const[sp,txt]of lines){if(!sp||sp.dead)return;(sp.sayQ||(sp.sayQ=[])).push({d:t,t:txt});sp.talkT=Math.max(sp.talkT||0,t+3.2);t+=Math.min(4.2,1.6+txt.length*.045)}
+  const a=lines[0][0],b=(lines.find(l=>l[0]!==a)||[])[0];if(a&&b){a.talkTo=b;b.talkTo=a}}
+function npcSide(n){return n.kind==='soldier'?'mil':n.kind==='bandit'?'camp'+(n.rec&&n.rec.camp?n.rec.camp[0]+','+n.rec.camp[1]:''):'civ'}
+function npcFree(n){return !!n&&!n.dead&&!n.gone&&!n.car&&n.st!=='sleep'&&!(n.lie>.5)&&!((n.talkT||0)>0)&&!n.hostileTo&&!(n.threatT>0)}
+function npcBuddy(n,r){let best=null,bd=r;for(const m of npcs){if(m===n||!npcFree(m)||npcSide(m)!==npcSide(n))continue;const d=m.pos.distanceTo(n.pos);if(d<bd){bd=d;best=m}}return best}
+const NT_SELF={scavenge:["Going out to scavenge. Back before dark.","Time for a supply run.","I'll see what's left in the houses nearby."],
+  guard:["I'll keep watch.","My turn on watch.","Nothing gets past me."],fortify:["Time to make this place zombie proof.","These windows need boarding up.","Hand me those planks."],rest:["I need a breather.","Five minutes. Just five."]};
+const NT_REQ={scavenge:n=>[`${npcFirst(n)}, we're running low. Go see what you can find?`,`${npcFirst(n)}, can you scavenge down the street?`,`We need food, ${npcFirst(n)}. Take a bag.`],
+  guard:n=>[`${npcFirst(n)}, take the watch for a bit.`,`Keep an eye on the street, ${npcFirst(n)}.`,`${npcFirst(n)}, can you watch the door?`],
+  fortify:n=>[`${npcFirst(n)}, the windows won't hold. Board them up?`,`Grab the hammer, ${npcFirst(n)}. Let's make this place zombie proof.`,`${npcFirst(n)}, there's still a gap in the back wall.`],
+  rest:n=>[`Get some rest, ${npcFirst(n)}. I've got it.`,`Sit down for a minute, ${npcFirst(n)}.`]};
+const NT_ACK={scavenge:["On it. Back before dark.","Yeah, going.","Fine. Cover me."],guard:["Got it.","Leave it to me.","I'll shout if anything moves."],fortify:["On it.","Where's the hammer?","Leave it to me."],rest:["Thanks. Wake me if they come.","Don't have to tell me twice."]};
+// what to do next: low food sends people out, open walls get boarded up, and someone armed keeps watch (more so at night)
+function npcNextTask(n,night){const b=n.bld,fort=!!b&&!b.sealed&&!MENU_SIM,s=n.stash,food=s?(s.items.food||0)+(s.items.cooked||0):0;
+  const w={scavenge:night?0:(food<4?3:1.2)*(n.unarmed?.6:1),guard:n.unarmed?(night?0:.6):(night?2.5:1),fortify:fort?(night?1.5:2.2):0,rest:night?1:.3};
+  if(NPC_TALK.force&&w[NPC_TALK.force]>0)return NPC_TALK.force;
+  if(n.task&&w[n.task])w[n.task]*=.4;let t=0;for(const k in w)t+=w[k];let r=rng()*t;for(const k in w){r-=w[k];if(r<=0)return k}return 'rest'}
+function npcSetTask(n,t,first){if(!t||t===n.task)return;n.task=t;if(!NPC_TALK.on||first&&rng()<.6)return;
+  const m=rng()<.6?npcBuddy(n,12):null;if(m&&!m.kid)npcConvo([[m,pick(NT_REQ[t](n))],[n,pick(NT_ACK[t])]]);else npcConvo([[n,pick(NT_SELF[t])]])}
+function npcStatus(b){const t=b.task,bl=b.bld;
+  if(t==='guard')return pick([`Saw ${RI(2,6)} of them by the road earlier.`,"Quiet. Too quiet.","Nothing's getting past me."]);
+  if(t==='fortify')return pick([bl&&bl.holes&&bl.holes.length>10?"Still a few gaps in the walls.":"Almost zombie proof. Almost.","My hands are killing me from all this hammering."]);
+  if(t==='scavenge')return pick(["Heading out. The east side looked quiet.","Supplies are thin. I'll go further out."]);return "Just catching my breath."}
+// pick something two people would say to each other, from what they're doing
+function npcChat(a,b,night){const A=npcFirst(a),Bn=npcFirst(b),side=npcSide(a);
+  if(side==='mil')return pick([[[a,"Perimeter's clear."],[b,"Copy that."]],[[a,"Any word from command?"],[b,"Negative. Radio's been dead for days."],[a,"Figures."]],[[a,`${Bn}, you're on the east wall.`],[b,"Yes, sir."]],[[a,"How many rounds you got?"],[b,"Enough. For now."]]]);
+  if(side!=='civ')return pick([[[a,"Fire's dying. Grab some wood."],[b,"In a minute."]],[[a,"We move at dawn."],[b,"Where to?"],[a,"Anywhere but here."]],[[a,"Anyone follow you?"],[b,"Nobody alive."]]]);
+  if(b.kid&&!a.kid){const t=a;a=b;b=t}
+  if(a.kid&&!b.kid)return pick([[[a,"I'm hungry."],[b,"Soon, sweetheart."]],[[a,"Are the monsters gone?"],[b,"Not yet. Stay away from the windows."]],[[a,`${npcFirst(b)}, can we go outside?`],[b,"No. Not today."]]]);
+  if(a.kid&&b.kid)return pick([[[a,"I'm not scared."],[b,"Me neither."]],[[a,"Wanna play cards?"],[b,"Okay!"]]]);
+  if(b.carry&&Object.keys(b.carry).length){const c=Object.entries(b.carry).map(([k,q])=>`${q} ${(LABEL[k]||k).toLowerCase()}`).join(', ');return[[a,"Find anything?"],[b,`Got ${c}. Not much.`],[a,pick(["Better than nothing.","Put it in the stash."])]]}
+  if(night&&rng()<.5)return pick([[[a,"Keep your voice down."],[b,"They hear everything at night."]],[[a,"Can't sleep?"],[b,"Not with that noise outside."]]]);
+  const pl=players.find(p=>p.dead<=0&&p.pos.distanceTo(a.pos)<16);if(pl&&rng()<.35)return[[a,"Who's that?"],[b,"Another survivor. Stay friendly."]];
+  if(b.task&&rng()<.6)return[[a,pick([`How's it going, ${Bn}?`,`You alright, ${Bn}?`])],[b,npcStatus(b)],[a,pick(["Good.","Stay safe.","Shout if you need me."])]];
+  return pick([[[a,`Day ${day}. How long can we keep this up?`],[b,"As long as we have to."]],[[a,"Remember coffee?"],[b,"Don't."]],[[a,"Think anyone's coming for us?"],[b,`We're on our own, ${A}.`]]])}
+// zombie on sight: shout it, and a friend answers
+function npcCallout(n){if(!NPC_TALK.on||(n.callT||0)>0)return;n.callT=R(14,22);npcConvo([[n,pick(n.task==='guard'?["Contact! Walkers coming!","Zombie on the street! Get inside!"]:["Walker!","Zombie! Over there!","They're here!"])]]);
+  const m=npcBuddy(n,18);if(m)(m.sayQ||(m.sayQ=[])).push({d:1.5,t:pick(["I see it!","Where?!","Get back!","Shoot it!"])})}
+function npcTalkTick(n,dt,night,busy){n.callT=(n.callT||0)-dt;n.talkT=Math.max(0,(n.talkT||0)-dt);if(n.talkT<=0)n.talkTo=null;
+  if(!NPC_TALK.on||busy)return;n.chatT=(n.chatT??R(6,20))-dt*NPC_TALK.rate;if(n.chatT>0)return;n.chatT=R(18,40);
+  if(!npcFree(n)||!(MENU_SIM||players.some(p=>p.pos.distanceTo(n.pos)<35)))return;const m=npcBuddy(n,9);if(!m)return;if(n.rec&&m.rec&&n.rec.partner===m.name)npcConvo(LOVE_CHAT(n,m));else{npcConvo(npcChat(n,m,night));npcFond(n,m)}}
+// guarding: walk between a few spots outside the front door (inside it, for the unarmed), pausing to look around at each
+function guardPts(n){const b=n.bld;if(b){const dx=(b.door[0]+1)*VS;if(n.unarmed){const z=(b.door[1]+2.2)*VS;return[[dx,z],[dx+1.2,z+.6]]}const z=(b.door[1]-2.6)*VS;return[[dx,z],[dx-4,z-1],[dx+4,z-1]]}
+  const h=n.home;return[[h.x+5,h.z],[h.x,h.z+5],[h.x-5,h.z],[h.x,h.z-5]]}
+// pointing a gun at someone: after half a second they feel threatened and say so; armed ones that keep getting a gun pointed at them fight back
+const _thV=new V3();
+function npcThreatTick(n,dt){if(n.kind==='bandit'&&!(n.rec&&n.rec.friendly)||n.hostileTo||n.car||n.dead)return;let aimer=null;
+  for(const p of players){if(p.dead>0||p.creative||p.vehicle||p.tool!==1||!p.cam)continue;p.cam.getWorldDirection(_thV);const e=p.cam.position;
+    const tx=n.pos.x-e.x,ty=n.pos.y+(n.kid?.7:1.1)-e.y,tz=n.pos.z-e.z,d=Math.hypot(tx,ty,tz);if(d>40||d<.5)continue;
+    const dot=(tx*_thV.x+ty*_thV.y+tz*_thV.z)/d,miss=Math.sqrt(Math.max(0,1-dot*dot))*d;if(dot>0&&miss<(n.kid?.55:.8)+d*.01&&canSee(n,p)){aimer=p;break}}
+  if(aimer){n.aimedAt=(n.aimedAt||0)+dt;if(n.aimedAt>=(+NPC_TALK.threat||.5)&&!(n.threatT>0)){n.threatT=8;n.threatBy=aimer;n.st=n.st==='sleep'?'idle':n.st;
+      const armed=!n.unarmed&&!n.kid;npcSay(n,armed?pick(["Whoa! Lower the gun!","Point that somewhere else!","Put it down. Now.","You really want to do this?"]):pick(["Please! Don't shoot!","We don't want trouble!","Please, we have kids!"]),3.5);
+      const m=npcBuddy(n,14);if(m)(m.sayQ||(m.sayQ=[])).push({d:1.2,t:pick(["Hey! Leave them alone!","Easy, easy...","What are you doing?!"])});
+      n.threatN=(n.threatN||0)+1;if(armed&&(n.threatN>=3||n.kind==='soldier'&&n.threatN>=2)){n.hostileTo=aimer;npcSay(n,"That's it. You asked for this.",3);msg(aimer,`${n.name} has had enough of your gun in their face.`)}}}
+  else n.aimedAt=Math.max(0,(n.aimedAt||0)-dt*2);
+  if(n.threatT>0){n.threatT-=dt;if(n.threatT<=0)n.threatBy=null}}
+// what an NPC under a gun does: the unarmed put their hands up and back away, the armed face you with their gun raised
+function npcThreatMove(n){const p=n.threatBy;if(!p||!(n.threatT>0))return null;const dx=n.pos.x-p.pos.x,dz=n.pos.z-p.pos.z,l=Math.hypot(dx,dz)||1;
+  if(n.unarmed||n.kid){n.armL.rotation.x=n.armR.rotation.x=-2.8;return l<10?[dx/l,dz/l,1.4,p.pos]:[0,0,0,p.pos]}return[0,0,0,p.pos]}
+// every NPC line said to a player ("Name: \"...\"") also shows over their head
+{const _m=msg;msg=function(p,t){_m(p,t);try{const m=/^([^:"]{2,40}): "(.+?)"/.exec(String(t));if(m){const n=npcs.find(x=>!x.dead&&!x.gone&&x.name===m[1]);if(n&&!(n.bub&&n.bub.text===m[2]))npcSay(n,m[2],4.5)}}catch(e){}}}
+// ---------------- between groups: how two NPCs of different groups feel about each other, what they say when they meet, and
+// territory wars (now and then two groups fight it out for a while; armed bandits who aren't friendly fight anyone who comes too close)
+const WARS=new Map();
+function warKey(a,b){return a<b?a+'|'+b:b+'|'+a}
+function npcRel(a,b){if(a.grudge&&a.grudge.has(b.name)||b.grudge&&b.grudge.has(a.name))return 'war';const sa=npcSide(a),sb=npcSide(b);if(sa===sb)return 'friend';const w=WARS.get(warKey(sa,sb));if(w&&w>clockT)return 'war';
+  const hostile=n=>n.kind==='bandit'&&!(n.rec&&n.rec.friendly);if(hostile(a)||hostile(b))return 'enemy';if(a.kind==='soldier'||b.kind==='soldier')return 'wary';return 'neutral'}
+function sideName(s){if(s==='civ')return 'the townsfolk';if(s==='mil'){const n=npcs.find(x=>!x.dead&&npcSide(x)==='mil');return n&&n.rec&&n.rec.unit?n.rec.unit:'the soldiers'}
+  const n=npcs.find(x=>!x.dead&&npcSide(x)===s);return n?`${String(n.name).split(' ').pop()}'s gang`:'a gang'}
+function npcWarStart(sa,sb,quiet){const sides=[...new Set(npcs.filter(n=>!n.dead&&!n.gone&&!n.menu).map(npcSide))];
+  if(!sa||!sb){const ok=[];for(const a of sides)for(const b of sides)if(a<b&&!(a==='civ'&&b==='mil')&&!(b==='civ'&&a==='mil'))ok.push([a,b]);if(!ok.length)return false;[sa,sb]=pick(ok)}
+  WARS.set(warKey(sa,sb),clockT+R(240,480)*1000);if(!quiet)msg(null,`Gunfire in the distance: ${sideName(sa)} and ${sideName(sb)} are fighting over territory.`);return true}
+function npcWarsEnd(){WARS.clear()}
+// meeting someone from another group: a greeting, a warning, or a war cry
+const MEET={neutral:(a,b)=>pick([[[a,"Hey there. We're friendly."],[b,"Same. Safe travels."]],[[a,"Any trouble your way?"],[b,"Just the usual dead."]],[[a,"Morning."],[b,"Morning. Stay safe out there."]]]),
+  wary:(a,b)=>a.kind==='soldier'?pick([[[a,"Keep moving, civilian."],[b,"Yeah, yeah."]],[[a,"Stay clear of the base."],[b,"Wasn't planning on it."]]]):pick([[[a,"Don't shoot, we're friendly."],[b,"Keep your hands where I can see them."]]]),
+  enemy:(a,b)=>pick([[[a,"This is our turf. Turn around."],[b,"Or what?"],[a,"Or you don't walk away."]],[[a,"Walk away. Now."],[b,"We're going. Easy."]],[[a,"You're a long way from home."],[b,"Back off."]]]),
+  war:(a,b)=>[[a,pick(["There they are! Take them!","It's them! Open fire!","This is our ground!"])]]};
+function npcMeetTick(n,dt){n.meetT=(n.meetT??R(.5,1.5))-dt;if(n.meetT>0||!NPC_TALK.on||!npcFree(n)||n.kid)return;n.meetT=R(1,1.8);if(!(MENU_SIM||players.some(p=>p.pos.distanceTo(n.pos)<40)))return;
+  for(const m of npcs){if(m===n||m.dead||m.gone||m.car||m.kid)continue;const d=m.pos.distanceTo(n.pos);if(d>14)continue;const r=npcRel(n,m);if(r==='friend')continue;
+    const met=n.met||(n.met=new Map()),t=met.get(m.name)||0;if(clockT-t<(r==='war'?20000:120000))continue;if(!canSee(n,m))continue;npcSpotLoot(n,m);
+    met.set(m.name,clockT);(m.met||(m.met=new Map())).set(n.name,clockT);npcConvo(MEET[r](n,m));if(r==='enemy'||r==='war'){n.glare=m;n.glareT=6}return}}
+// the NPC this one is fighting, if any: anyone from a group at war with theirs, or a hostile who comes too close
+function npcFoe(n,dt){n.foeT=(n.foeT||0)-dt;if(n.foeT>0)return n.foe&&!n.foe.dead&&!n.foe.gone?n.foe:null;n.foeT=.6;n.foe=null;if(n.kid||n.car)return null;let bd=30;
+  for(const m of npcs){if(m===n||m.dead||m.gone||m.car||m.kid)continue;const d=m.pos.distanceTo(n.pos);if(d>=bd)continue;const r=npcRel(n,m);if(!(r==='war'||r==='enemy'&&d<7))continue;if(!canSee(n,m))continue;bd=d;n.foe=m}
+  return n.foe}
+function npcFight(n,f,dt){const dx=f.pos.x-n.pos.x,dz=f.pos.z-n.pos.z,d=Math.hypot(dx,dz)||1;let wx,wz,sp;
+  if(n.unarmed){wx=-dx/d;wz=-dz/d;return[wx,wz,3.2,null]}
+  if(d>14){wx=dx/d;wz=dz/d;sp=3.4}else if(d<6){wx=-dx/d;wz=-dz/d;sp=2.8}else{wx=-dz/d*.6;wz=dx/d*.6;sp=1.8}
+  if(n.shootT<=0){n.shootT=n.kind==='soldier'?R(.8,1.3):R(1,1.7);npcShot(n,f.pos.x,f.pos.y,f.pos.z);if(rng()<clamp((n.kind==='soldier'?.55:.48)-d*.012,.15,.45))hurtNPC(f,R(14,24),{x:dx,z:dz},null)}
+  return[wx,wz,sp,f.pos]}
+{const _n=nightPassed;nightPassed=function(){_n();try{if(rng()<(+NPC_TALK.war||0))npcWarStart()}catch(e){}}}
+// ---------------- ambushes: a gang member who sees someone hauling a lot of loot goes back and tells the gang; they plan it (at night
+// if they can wait, right away if the mark is alone and weak) and go after them, then take whatever's in the mark's stash
+let AMBUSHES=[];
+const lootOf=n=>n&&n.carry?Object.values(n.carry).reduce((a,b)=>a+b,0):0;
+function npcSpotLoot(n,m){if(n.kind!=='bandit'||n.tip||m.kind==='bandit'||m.kind==='soldier')return;if(lootOf(m)<(NPC_TALK.lootMin||3))return;
+  if(AMBUSHES.some(a=>a.victim===m.name))return;n.tip={victim:m.name,pos:m.home.clone(),weak:!!(m.unarmed||m.hp<45),t:clockT};
+  if(n.bub==null)npcSay(n,pick(["Look at that haul...","Now that's a full bag.","Somebody's been busy."]),3)}
+// back at camp, the spotter tells the first gang mate they find
+function npcTipTick(n,night){const t=n.tip;if(!t)return;if(clockT-t.t>240000){n.tip=null;return}const m=npcBuddy(n,8);if(!m||m.kind!=='bandit')return;
+  const v=t.victim.split(' ')[0],now=t.weak||night||NPC_TALK.ambushNow;
+  npcConvo([[n,pick([`${v}'s hauling a sack full of loot. Saw where they live.`,`Found us a mark. ${v}, carrying more than they can guard.`])],
+    [m,now?pick(["They're on their own? Then we go now.","Why wait? Let's take it."]):pick(["Night's best. We hit them when it's dark.","Wait for dark. They'll never see us coming."])],
+    [n,pick(["I'll get the others.","Ready when you are."])]]);
+  AMBUSHES.push({side:npcSide(n),victim:t.victim,pos:t.pos,when:now?'now':'night',until:0,state:'plan',made:clockT});n.tip=null}
+// the gang member's part in an ambush: where to go, and who to shoot
+function npcAmbushFor(n,night){if(n.kind!=='bandit')return null;const s=npcSide(n);for(const a of AMBUSHES){if(a.side!==s)continue;
+    if(a.state==='plan'&&(a.when==='now'||night)){a.state='go';a.until=clockT+200000}
+    if(a.state!=='go')continue;if(clockT>a.until){a.state='done';continue}
+    (n.grudge||(n.grudge=new Set())).add(a.victim);const rec=roster.find(r=>r.name===a.victim);
+    if(rec&&!rec.alive&&!a.dead){a.dead=1;a.until=Math.min(a.until,clockT+60000)}
+    if(n.pos.distanceTo(a.pos)<3.5&&!a.looted){const st=stashes.find(s=>s.pos.distanceTo(a.pos)<4);a.looted=1;const k=st?Object.values(st.items).reduce((x,y)=>x+y,0):0;if(st)st.items={};
+      npcConvo([[n,k?pick(["Grab everything!","Jackpot. Bag it all."]):"Nothing here. Someone beat us to it."]]);a.until=Math.min(a.until,clockT+30000)}
+    return a}
+  if(n.grudge&&n.grudge.size&&!AMBUSHES.some(a=>a.state==='go'&&a.side===s))n.grudge.clear();return null}
+function ambushTidy(){AMBUSHES=AMBUSHES.filter(a=>a.state!=='done'&&clockT-a.made<1200000)}
+// ---------------- love: two survivors who keep running into each other and talking grow fond; enough of that and they're a couple,
+// move in together, and in time have a child (a new family member in the roster, at their home)
+function npcFond(a,b){if(a.kind!=='survivor'||b.kind!=='survivor'||!a.rec||!b.rec||a.menu||b.menu)return;const A=a.rec,B=b.rec;
+  if(A.partner||B.partner)return;const f=(A.fond||(A.fond={}));f[B.name]=(f[B.name]||0)+1;(B.fond||(B.fond={}))[A.name]=f[B.name];
+  if(f[B.name]>=(NPC_TALK.loveAt||3)&&rng()<.6){A.partner=B.name;B.partner=A.name;A.together=B.together=0;if(A.reg===B.reg){B.homeI=A.homeI}
+    npcConvo([[a,pick([`I'm glad you're still around, ${npcFirst(b)}.`,`${npcFirst(b)}... when this is over, stay with me?`,`Every day I hope you come back safe.`])],[b,pick(["Me too. More than you know.","I'm not going anywhere.","Then I'll always come back."])]]);
+    for(const p of players)if(p.pos.distanceTo(a.pos)<40)msg(p,`${A.name} and ${B.name} seem to have fallen for each other.`)}}
+const LOVE_CHAT=(a,b)=>pick([[[a,`You look tired, ${npcFirst(b)}.`],[b,"I'm fine. Now that you're here."]],[[a,"Did you eat today?"],[b,"I saved you half."]],[[a,"We'll make it."],[b,"Together."]]]);
+function loveNights(){for(const A of roster){if(!A.alive||!A.partner||A.kind!=='survivor')continue;const B=roster.find(r=>r.name===A.partner);if(!B||!B.alive){A.partner=null;continue}
+    if(A.name>B.name)continue;A.together=(A.together|0)+1;if(A.together>=3&&rng()<(NPC_TALK.babyChance??.2)&&roster.filter(r=>r.fam==='love:'+A.name).length<3){
+      const last=String(A.name).split(' ').pop(),kn=pick(KIDS)+' '+last;
+      roster.push({name:kn,kind:'family',role:'kid',fam:'love:'+A.name,reg:A.reg,homeI:A.homeI,alive:true,out:null,hp:40,kills:0,pk:0,nights:0,need:'food'});
+      msg(null,`${A.name} and ${B.name} have a new child: ${kn}.`)}}}
+{const _n=nightPassed;nightPassed=function(){_n();try{loveNights();ambushTidy()}catch(e){}}}
+
+function npcBed(n){if(n.bedP!==undefined&&(!n.bedP||n.bedP.by===n))return n.bedP;n.bedP=null;const b=n.bld;if(!b)return null;
+  for(const bs of bedSpecs){if(!bIn(b,bs[0],bs[2])||bs.by&&bs.by!==n&&!bs.by.dead&&!bs.by.gone)continue;bs.by=n;n.bedP=bs;break}return n.bedP}
+// a loud noise (gunfire, an explosion, a car alarm...) wakes anyone sleeping nearby
+{const _a=alertZombies;alertZombies=function(pos,r){_a(pos,r);try{for(const n of npcs){if(n.dead||n.st!=='sleep'||n.pos.distanceTo(pos)>r*1.2)continue;n.st='idle';n.lie=0;n.stT=R(20,40);n.wakeT=R(25,45);
+    npcSay(n,pick(["Huh?! What was that?","Who's there?!","Wake up! Something's out there!"]),3)}}catch(e){}}}
+// getting into a car for a job: say where they're off to
+{const _e=npcEnterCar;npcEnterCar=function(n,v){_e(n,v);try{npcSay(n,pick([`Taking the ${v.name.toLowerCase()}. Faster that way.`,"I'll drive to the next block and check the stores.","Supply run. Back soon."]),3.5)}catch(e){}}}
+// developer: a group of NPCs a few metres in front of you, as real roster members (so they can fall in love, have kids, hold grudges)
+function npcDevSpawn(p,k){const out=[],used=rosterNames,f=new V3();p.cam.getWorldDirection(f);f.y=0;if(f.lengthSq()<.01)f.set(0,0,-1);f.normalize();
+  const cx=p.pos.x+f.x*7,cz=p.pos.z+f.z*7,cv=[vc(cx),vc(cz)];
+  const at=(i,n)=>{const a=i/n*6.283,x=cx+Math.cos(a)*(n>1?2.2:0),z=cz+Math.sin(a)*(n>1?2.2:0);let y;try{y=topW(x,z)}catch(e){return null}return y>0?[x,y+.05,z]:null};
+  const mk=(rec,i,n)=>{const q=at(i,n);if(!q)return;rec.alive=true;rec.out=null;rec.kills=rec.kills||0;rec.pk=rec.pk||0;rec.nights=rec.nights||RI(3,30);roster.push(rec);
+    const m=spawnNPC(q[0],q[1],q[2],rec.kind,rec);m.devSpawn=true;m.home.set(cx,q[1],cz);out.push(m);return m};
+  if(k==='surv'||k==='couple'){const N=k==='couple'?2:3;for(let i=0;i<N;i++)mk({name:makeName(used),kind:'survivor',hp:85},i,N);if(k==='couple'){NPC_TALK.loveAt=1}}
+  else if(k==='fam'){const last=pick(LAST),fam='dev:'+clockT;mk({name:pick(MALE)+' '+last,kind:'family',role:'husband',fam,hp:60,need:'food'},0,4);mk({name:pick(FEMALE)+' '+last,kind:'family',role:'wife',fam,hp:60,need:'bandage'},1,4);
+    for(let i=2;i<4;i++)mk({name:pick(KIDS)+' '+last,kind:'family',role:'kid',fam,hp:40,need:'food'},i,4)}
+  else if(k==='gang'||k==='fgang'){const ty=Math.floor(topW(cx,cz)/VS);for(let i=0;i<3;i++)mk({name:makeName(used),kind:'bandit',friendly:k==='fgang',camp:[cv[0],cv[1],ty],hp:70},i,3)}
+  else if(k==='mil'){const unit=pick(['1st Platoon','Bravo Company','Delta Squad']);for(let i=0;i<4;i++)mk({name:pick(['Pvt. ','Cpl. ','Sgt. '])+pick(FIRST)+' '+pick(LAST),kind:'soldier',unit,hp:130},i,4)}
+  return out}
+// ---------------- kids and guns: now and then a kid ends up with one, handed over by a parent ("only if you have to") or taken
+// without asking. They rarely shoot, aim badly and sometimes fire at nothing; a parent who didn't give them the gun is furious
+function kidGunLook(n){const g=n.rec&&n.rec.gun;if(g&&!n.kgun){n.kgun=part(n.armR,.07,.1,.26,0x1a1a1a,0,-.62,.1)}if(n.kgun)n.kgun.visible=!!g}
+function kidParent(n,r){let best=null,bd=r;for(const m of npcs){if(m===n||m.dead||m.gone||m.kid||!m.rec||!n.rec||m.rec.fam!==n.rec.fam)continue;const d=m.pos.distanceTo(n.pos);if(d<bd){bd=d;best=m}}return best}
+function kidShot(n,tx,ty,tz,pointless){npcShot(n,tx,ty,tz);n.kidShots=(n.kidShots||0)+1;const pa=kidParent(n,28);if(!pa)return;const g=n.rec.gun,k=npcFirst(n);
+  if(g==='took'){n.rec.gun=null;kidGunLook(n);npcConvo([[pa,pick([`${k}! Where did you get that?! Give it here. Now.`,`${k}!! Is that my gun?! Hand it over!`])],[n,pick(["But there was a zombie!","I was only trying to help...","Sorry..."])],[pa,"You could've shot one of us."]])}
+  else if(pointless)npcConvo([[pa,pick([`${k}! Only when you have to!`,`Don't waste bullets, ${k}.`])],[n,"Sorry. I thought I saw something."]]);
+  else if(rng()<.4)npcConvo([[pa,pick(["Good. Stay behind me.",`That's it, ${k}. Steady.`])]])}
+function kidGunTick(n,dt){if(!n.kid||!n.rec||!n.rec.gun||n.dead)return;kidGunLook(n);n.kidT=(n.kidT??R(40,90))-dt;
+  if(n.kidT<=0){n.kidT=R(50,120);if(rng()<.35&&n.shootT<=0){n.shootT=2;const a=rng()*6.283;n.g.rotation.y=a;kidShot(n,n.pos.x+Math.sin(a)*12,n.pos.y+1,n.pos.z+Math.cos(a)*12,true);npcSay(n,pick(["Was that one?!","I heard something!"]),2.5)}}}
+function kidGunGive(n,given){if(!n||!n.kid||!n.rec)return false;n.rec.gun=given?'given':'took';kidGunLook(n);const pa=kidParent(n,30);
+  if(given&&pa)npcConvo([[pa,pick([`${npcFirst(n)}, take this. Only if you have to.`,"Safety's on. Point it away from people."])],[n,pick(["I'll be careful.","Okay..."])]]);else if(!given)npcSay(n,pick(["Nobody'll notice...","Just in case."]),3);return true}
+{const _n=nightPassed;nightPassed=function(){_n();try{for(const n of npcs)if(n.kid&&!n.dead&&n.rec&&!n.rec.gun&&rng()<.04)kidGunGive(n,rng()<.5)}catch(e){}}}
+// ---------------- building a shelter: rarely, a survivor (mostly ones without a house) picks flat open ground nearby and builds a
+// whole small house out of planks, block by block: walls with a doorway and windows, then a roof. When it's done it's their home
+function shelterSite(n){const hx=vc(n.home.x),hz=vc(n.home.z);for(let t=0;t<50;t++){const a=rng()*6.283,r=R(6,18),x0=Math.round(hx+Math.cos(a)*r)-3,z0=Math.round(hz+Math.sin(a)*r)-3;
+    if(!inB(x0,0,z0)||!inB(x0+6,0,z0+6)||!chunkReadyAt((x0+3)*VS,(z0+3)*VS))continue;const g=topY(x0,z0);if(!(g>0))continue;let ok=true;
+    for(let x=x0-1;x<=x0+7&&ok;x++)for(let z=z0-1;z<=z0+7&&ok;z++){if(topY(x,z)!==g)ok=false;else for(let y=g+1;y<=g+6;y++)if(get(x,y,z)!==0){ok=false;break}}
+    if(ok&&!players.some(p=>Math.hypot(p.pos.x-(x0+3.5)*VS,p.pos.z-(z0+3.5)*VS)<5))return{x0,z0,g}}return null}
+function shelterPlan(S){const{x0,z0,g}=S,L=[];for(let y=g+1;y<=g+4;y++)for(let x=x0;x<=x0+6;x++)for(let z=z0;z<=z0+6;z++){const edge=x===x0||x===x0+6||z===z0||z===z0+6;if(!edge)continue;
+    if(z===z0&&(x===x0+3)&&y<=g+2)continue; // doorway
+    if(y===g+3&&(x===x0||x===x0+6)&&z===z0+3)continue; // windows
+    L.push([x,y,z])}
+  for(let x=x0;x<=x0+6;x++)for(let z=z0;z<=z0+6;z++)L.push([x,g+5,z]);return L}
+function shelterStart(n){if(MENU_SIM||n.shelter)return false;const S=shelterSite(n);if(!S)return false;S.list=shelterPlan(S);S.i=0;n.shelter=S;
+  npcConvo([[n,pick(["I'm done sleeping in the open. I'm building a place.","Gonna build us a proper shelter. Right here.","Planks, nails, time. That's all a house is."])]]);return true}
+// one step of building: walk up to the next block's spot and nail it in; returns steering, or null when there's nothing to build
+function shelterTick(n,dt){const S=n.shelter;if(!S)return null;if(S.i>=S.list.length){shelterDone(n);return null}
+  const[x,y,z]=S.list[S.i],tx=(x+.5)*VS,tz=(z+.5)*VS,d=Math.hypot(tx-n.pos.x,tz-n.pos.z);
+  if(d>4.5){const l=d||1;return[(tx-n.pos.x)/l,(tz-n.pos.z)/l,2.2]}
+  n.bT=(n.bT||0)-dt;if(n.bT<=0){n.bT=.55;const inside=Math.abs(n.pos.x-tx)<.9&&Math.abs(n.pos.z-tz)<.9&&Math.abs(n.pos.y-(y)*VS)<2;
+    if(!inside){if(get(x,y,z)===0)setBlockSoon(x,y,z,B.PLANK);n.hammer=.6;S.i++;if(players.some(p=>p.pos.distanceTo(n.pos)<30))sNoise(.08,600,.3);
+      if(S.i===Math.floor(S.list.length/2))npcSay(n,pick(["Halfway there.","Walls are up. Roof next."]),3)}else{n.pos.x+=.8}}
+  return[0,0,0,{x:tx,z:tz}]}
+function shelterDone(n){const S=n.shelter;n.shelter=null;const b={x0:S.x0,x1:S.x0+6,z0:S.z0,z1:S.z0+6,g:S.g,door:[S.x0+2,S.z0],sealed:true,built:true,claimed:n};
+  n.bld=b;n.home.set((S.x0+3.5)*VS,(S.g+1)*VS,(S.z0+4)*VS);if(n.stash){n.stash.pos.set(n.home.x+.8,n.home.y,n.home.z)}
+  npcConvo([[n,pick(["Done. Not pretty, but it's mine.","Four walls and a roof. Home sweet home.","Let them come. This place will hold."])]]);
+  const m=npcBuddy(n,14);if(m)(m.sayQ||(m.sayQ=[])).push({d:2.5,t:pick(["Not bad at all!","Room for one more?"])})}
+// a bright light in a sleeper's face wakes them (your flashlight, from close up)
+function npcLightWake(n){if(n.st!=='sleep'||n.lie<.5)return;for(const p of players){if(!p.torch||p.dead>0||!p.cam)continue;const e=p.cam.position,dx=n.pos.x-e.x,dy=n.pos.y+.4-e.y,dz=n.pos.z-e.z,d=Math.hypot(dx,dy,dz);if(d>9)continue;
+    p.cam.getWorldDirection(_thV);if((dx*_thV.x+dy*_thV.y+dz*_thV.z)/d<.93||!canSee(n,p))continue;n.lightT=(n.lightT||0)+1/60;if(n.lightT<1)return;
+    n.lightT=0;n.st='idle';n.lie=0;n.stT=R(15,30);n.wakeT=R(20,40);npcSay(n,pick(["Argh! Get that light out of my face!","Turn that off! I'm trying to sleep!","Wha-- who's there?!"]),3);return}}
+{const _n=nightPassed;nightPassed=function(){_n();try{for(const n of npcs){if(n.dead||n.gone||n.kind!=='survivor'||n.menu||n.shelter)continue;if(rng()<(n.bld?.015:.25))n.wantBuild=1}}catch(e){}}}
+// who has a flashlight on: most adults carry one; it's on in the dark while they're up and about (not asleep, not in a car),
+// pointed at the zombie or person they're dealing with. The nearest two get the beams no player is using
+function npcFlashOn(n){if(n.dead||n.gone||n.car||n.st==='sleep'||n.lie>.5)return false;if(n.hasTorch==null)n.hasTorch=n.kid?rng()<.3:rng()<.8;if(!n.hasTorch)return false;
+  if(dayLight()>.3)return false;const b=n.bld;if(b&&bIn(b,n.pos.x,n.pos.z)&&npcRoomLit(n))return false;return true}
+function npcFlashList(){if(!players.length||!running&&!MENU_SIM)return[];const c=players[0].pos,L=[];for(const n of npcs){const d=n.pos.distanceTo(c);if(d>70||!npcFlashOn(n))continue;L.push([d,n])}
+  L.sort((a,b)=>a[0]-b[0]);return L.slice(0,2).map(x=>x[1])}
+// ---------------- light switches: before bed an NPC finds the switches in their house that are on and turns them off; awake inside
+// at night, they put a light on
+function npcHouseSwitches(n){const b=n.bld;if(!b)return[];if(!b.sws||clockT-(b.swsT||0)>20000){b.swsT=clockT;b.sws=furnSpecs.filter(s=>!s.gone&&s[0]==='lswitch'&&bIn(b,s[1],s[3]))}return b.sws.filter(s=>!s.gone)}
+function npcRoomLit(n){return npcHouseSwitches(n).some(s=>s.on)}
+function npcFlip(n,sw,on){sw.on=on;for(const l of lightGroup(sw)){l.on=on;if(on)litSet.add(l)}n.hammer=.25;if(players.some(p=>p.pos.distanceTo(n.pos)<20))try{playAt(new V3(sw[1],sw[2]+1,sw[3]),()=>SND.click())}catch(e){}}
+// returns steering toward the switch to flip, or null when there's none to do
+function npcSwitchTick(n,wantOn){const L=npcHouseSwitches(n);if(!L.length)return null;let sw=null,bd=1e9;for(const s of L){if(!!s.on===wantOn)continue;const d=Math.hypot(s[1]-n.pos.x,s[3]-n.pos.z);if(d<bd){bd=d;sw=s}}
+  if(!sw||(wantOn&&L.some(s=>s.on)))return null;const[wx,wz,d]=npcSteer(n,sw[1],sw[3]);if(d>1.1)return[wx,wz,1.6];npcFlip(n,sw,wantOn);
+  if(!wantOn&&rng()<.3)npcSay(n,pick(["Lights out.","Night, everyone."]),2.5);return[0,0,0,{x:sw[1],z:sw[3]}]}
+// (developer console: window.__npc() gives the live NPC state)
+window.__npc=()=>({npcs,players,zombies,vehicles,GLB,NPC_TALK,WARS,AMBUSHES,roster,tDay,dayLight:dayLight(),breakGlass,carAlarm,get,B,VS});
 function npcHostileTo(n,p){if(n.kind==='soldier'){if(n.hostileTo===p)return true;const b=n.rec&&n.rec.base;return!!b&&vc(p.pos.x)>=b[0]-1&&vc(p.pos.x)<=b[2]+1&&vc(p.pos.z)>=b[1]-1&&vc(p.pos.z)<=b[3]+1}
   return(n.kind==='bandit'&&!(n.rec&&n.rec.friendly))||n.hostileTo===p}
 // garrison: walk the yard, and shout a warning at anyone loitering outside the wall
@@ -9134,7 +9433,7 @@ function talkNPC(p,n){
 function turnNPC(n,msgT){const z=spawnZ(n.pos.x,n.pos.y+.05,n.pos.z,true);if(z){z.chasing=true;z.hp+=20}scene.remove(n.g);n.gone=true;if(n.rec){n.rec.alive=false;n.rec.out=null}
   for(const p of players)if(p.pos.distanceTo(n.pos)<45)msg(p,msgT||`${n.name} has turned.`)}
 function updateNPC(n,dt,night){
-  n.clk=(n.clk||0)+dt;if(n.tumble){tumbleTick(n,dt);return}
+  n.clk=(n.clk||0)+dt;try{npcBubTick(n,dt)}catch(e){}if(n.tumble){tumbleTick(n,dt);return}
   if(n.car&&!n.dead){const v=n.car,I=VT[v.type].I||{},L0=I.lx??.42,sz=(I.zs||0)+.02,c=Math.cos(v.yaw),sn=Math.sin(v.yaw);
     n.g.position.copy(carLocal(v,L0,(I.yf??.55)+.2-.85,sz));n.g.rotation.order='YXZ';n.g.rotation.set(-.08+(v.tp||0),v.yaw,v.tr||0);n.legL.rotation.x=n.legR.rotation.x=-1.42;n.armL.rotation.x=n.armR.rotation.x=-1.05;n.vel.set(0,0,0);
     if(!MENU_SIM&&players.every(p=>n.pos.distanceTo(p.pos)>110)){npcLeaveCar(n);scene.remove(n.g);n.gone=true;if(n.bld)n.bld.claimed=null;n.rec.out=null}return}
@@ -9142,38 +9441,47 @@ function updateNPC(n,dt,night){
   if(n.infected!=null){n.infected-=dt;if(rng()<dt*.3)sTone(180,120,.12,.06,'sawtooth');if(n.infected<=0){turnNPC(n);return}}
   n.offerT-=dt;n.aimT-=dt;n.shootT-=dt;
   // threats: nearest zombie, or a player this NPC is hostile to
-  let tz=null,tzd=16;for(const z of zombies){if(z.dead)continue;const d=z.pos.distanceTo(n.pos);if(d<tzd&&Math.abs(z.pos.y-n.pos.y)<3){tzd=d;tz=z}}
+  let tz=null,tzd=n.task==='guard'?30:n.unarmed||n.kid?24:16;for(const z of zombies){if(z.dead)continue;const d=z.pos.distanceTo(n.pos);if(d<tzd&&Math.abs(z.pos.y-n.pos.y)<3){tzd=d;tz=z}}
   let tp=null,tpd=n.kind==='bandit'?26:n.kind==='soldier'?40:30;for(const p of players){if(p.dead>0||p.creative||!npcHostileTo(n,p)||peaceful(n.kind==='bandit'||n.kind==='soldier'?n.kind:'surv'))continue;const d=p.pos.distanceTo(n.pos);if(d<tpd){tpd=d;tp=p}}
   n.seeT-=dt;if(n.seeT<=0){n.seeT=.5;n.sees=tp?canSee(n,tp):false}
+  let tf=null,am=null;try{npcThreatTick(n,dt);tf=tp&&n.sees?null:npcFoe(n,dt);am=npcAmbushFor(n,night);if(tz&&canSee(n,tz))npcCallout(n)}catch(e){}
   let wx=0,wz=0,sp=1.6,face=null;
   if(tp&&n.sees){face=tp.pos;const dx=tp.pos.x-n.pos.x,dz=tp.pos.z-n.pos.z,l=Math.hypot(dx,dz)||1;
     if(tpd>13){wx=dx/l;wz=dz/l;sp=3.6}else if(tpd<7){wx=-dx/l;wz=-dz/l;sp=3}else{wx=-dz/l*.6;wz=dx/l*.6;sp=2}
     if(n.shootT<=0){const sol=n.kind==='soldier';n.shootT=sol?R(.7,1.2):R(1.1,1.8);npcShot(n,tp.pos.x,tp.pos.y,tp.pos.z);const hitC=clamp((sol?.58:.55)-tpd*.012-(tp.vehicle?.15:0),.15,.5);
       if(rng()<hitC){if(tp.vehicle)tp.vehicle.hp-=4;else{const was=tp.dead>0;damage(tp,(7+day*.4)*(sol?1.15:1),false,`was shot by ${n.name||'a bandit'}`);if(!was&&tp.dead>0){n.rec.pk++;msg(tp,`Killed by ${n.name}`)}}}}}
+  else if(tf&&!(tz&&tzd<5)){const r=npcFight(n,tf,dt);wx=r[0];wz=r[1];sp=r[2];face=r[3]}
+  else if(tz&&n.kid&&n.rec&&n.rec.gun&&tzd<11&&!(tzd<3)){face=tz.pos;if(n.shootT<=0&&canSee(n,tz)){n.shootT=R(.9,2);const sx=R(-2,2),sz=R(-2,2);kidShot(n,tz.pos.x+sx,tz.pos.y+1,tz.pos.z+sz,false);if(rng()<.22){const dx=tz.pos.x-n.pos.x,dz=tz.pos.z-n.pos.z,l=Math.hypot(dx,dz)||1;hurtZombie(tz,24,{x:dx/l,z:dz/l},n.rec)}}}
   else if(tz&&n.unarmed||tz&&n.kid){const dx=n.pos.x-tz.pos.x,dz=n.pos.z-tz.pos.z,l=Math.hypot(dx,dz)||1;wx=dx/l;wz=dz/l;sp=n.kid?3.6:3.2;face=null;
     if(n.kid)n.g.scale.y=.42;n.scream=(n.scream||0)-dt;if(n.scream<=0&&tzd<10){n.scream=R(4,8);sTone(n.kid?900:620,n.kid?1200:520,.4,.12,'triangle');for(const p of players)if(p.pos.distanceTo(n.pos)<35)msg(p,`${n.name} is screaming for help!`)}}
   else if(tz){face=tz.pos;if(tzd<3.2){const dx=n.pos.x-tz.pos.x,dz=n.pos.z-tz.pos.z,l=Math.hypot(dx,dz)||1;wx=dx/l;wz=dz/l;sp=3.4}
     if(!n.unarmed&&n.shootT<=0&&canSee(n,tz)){n.shootT=R(.9,1.5);npcShot(n,tz.pos.x,tz.pos.y,tz.pos.z);if(rng()<.6){const dx=tz.pos.x-n.pos.x,dz=tz.pos.z-n.pos.z,l=Math.hypot(dx,dz)||1;hurtZombie(tz,34,{x:dx/l,z:dz/l},n.rec)}}}
   else if(n.follow&&!n.hostileTo){const p=n.follow,dx=p.pos.x-n.pos.x,dz=p.pos.z-n.pos.z,d=Math.hypot(dx,dz)||1;face=p.pos;if(d>3.5){wx=dx/d;wz=dz/d;sp=d>9?4.4:2.6}if(p.dead>0||d>60){n.follow=null;msg(p,`${n.name} lost track of you and headed home`)}}
-  else if(n.kind==='survivor'&&!n.hostileTo){const r=survivorAI(n,dt,night);wx=r[0];wz=r[1];sp=r[2]||0;if(r[3])face=r[3];
+  else if((n.kind==='survivor'||n.kind==='family'&&!n.kid)&&!n.hostileTo){const r=survivorAI(n,dt,night);wx=r[0];wz=r[1];sp=r[2]||0;if(r[3])face=r[3];
     if(n.lie>0)wx=wz=0;
-    for(const p of players)if(p.pos.distanceTo(n.pos)<5&&n.st!=='sleep'){face=p.pos;if(n.st!=='forage'&&n.st!=='return'){wx=wz=0}if(n.greet<=0){n.greet=60;msg(p,`${n.name}: "Easy. I'm friendly — ${p.k.use} to talk."`)}}}
+    for(const p of players)if(p.pos.distanceTo(n.pos)<5&&n.st!=='sleep'){face=p.pos;if(n.st!=='forage'&&n.st!=='return'){wx=wz=0}if(n.greet<=0){n.greet=n.kind==='family'?90:60;msg(p,n.kind==='family'?`${n.name}: "${famLine(n)}" (${p.k.use} to talk)`:`${n.name}: "Easy. I'm friendly — ${p.k.use} to talk."`)}}}
   else{if(n.kid)n.g.scale.y=.6;const hx=n.home.x-n.pos.x,hz=n.home.z-n.pos.z,hd=Math.hypot(hx,hz);
     for(const p of players)if(n.kind==='bandit'&&n.rec&&n.rec.friendly&&!n.hostileTo&&p.pos.distanceTo(n.pos)<6&&n.greet<=0){n.greet=80;msg(p,`${n.name}: "${pick(['Easy, friend. We just want to get by.','Guns are for the dead, not you. Need something?','Passing through? Stay close to the fire.'])}" (${p.k.use} to talk)`)}
     for(const p of players)if(n.kind==='family'&&p.pos.distanceTo(n.pos)<5&&n.greet<=0){n.greet=90;msg(p,`${n.name}: "${famLine(n)}" (${p.k.use} to talk)`)}
-    let cb=null;if(n.kind==='bandit'&&!night&&n.rec&&n.rec.camp&&hd<20&&!(n.hostileTo))cb=campBuild(n,dt);
+    let cb=null;if(am){const dx=am.pos.x-n.pos.x,dz=am.pos.z-n.pos.z,d=Math.hypot(dx,dz)||1;cb=d>3?[dx/d,dz/d,3.2]:[0,0,0]}else if(n.kind==='bandit'&&!night&&n.rec&&n.rec.camp&&hd<20&&!(n.hostileTo))cb=campBuild(n,dt);
     if(n.kind==='soldier')soldierTick(n,dt);
     if(cb){wx=cb[0];wz=cb[1];sp=cb[2]||0;if(cb[3])face=cb[3]}
     else if(hd>(night?4:n.kind==='family'?5:14)){wx=hx/hd;wz=hz/hd}else{n.wT-=dt;if(n.wT<=0){n.wT=R(3,8);n.wD=night||rng()<.4?-1:rng()*6.283}if(n.wD>=0){wx=Math.cos(n.wD)*.6;wz=Math.sin(n.wD)*.6}}
     }
   n.greet-=dt;
+  // under a gun: back away (unarmed) or stand and face you; talking: face whoever they're talking to; a rival they're sizing up: glare
+  {const th=npcThreatMove(n);if(th&&!tp&&!tz&&!tf){wx=th[0];wz=th[1];sp=th[2];face=th[3]}}
+  if(!face&&!tp&&!tz&&!tf){n.glareT=(n.glareT||0)-dt;if(n.talkTo&&n.talkT>0&&!n.talkTo.dead){face=n.talkTo.pos;if(!am&&(n.st==='idle'||n.st==='guard'||n.kind==='bandit'||n.kind==='soldier'||n.kind==='family'))wx=wz=0}else if(n.glare&&n.glareT>0&&!n.glare.dead)face=n.glare.pos}
   n.vel.x+=(wx*sp-n.vel.x)*Math.min(1,dt*8);n.vel.z+=(wz*sp-n.vel.z)*Math.min(1,dt*8);n.vel.y=Math.max(-18,n.vel.y-24*dt);
   const nkx=n.kx||0,nkz=n.kz||0;n.vel.x+=nkx;n.vel.z+=nkz;const blocked=moveEnt(n,dt,n.kid?.2:.3,n.kid?1.1:1.8);n.vel.x-=nkx;n.vel.z-=nkz;n.kx=nkx*Math.pow(.03,dt);n.kz=nkz*Math.pow(.03,dt);vehPush(n,.3,1.8);if(blocked&&n.grounded){n.vel.y=7.6;if(!tp&&!tz)n.wD=rng()*6.283}
   const tx=face?face.x-n.pos.x:n.vel.x,tzz=face?face.z-n.pos.z:n.vel.z;
   if(Math.abs(tx)+Math.abs(tzz)>.05){let d=Math.atan2(tx,tzz)-n.g.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));n.g.rotation.y+=d*Math.min(1,dt*8)}
   const v=Math.hypot(n.vel.x,n.vel.z);n.walk+=dt*v*2.6;const s=Math.sin(n.walk)*Math.min(.7,v*.25);
-  n.legL.rotation.x=s;n.legR.rotation.x=-s;n.armL.rotation.x=-s*.6;n.hammer=Math.max(0,n.hammer-dt);n.armR.rotation.x=(face&&(tp||tz))?-1.5:n.hammer>0?-1.2-Math.sin(n.hammer*20)*.6:-.3-s*.3;
+  n.legL.rotation.x=s;n.legR.rotation.x=-s;n.armL.rotation.x=-s*.6;n.hammer=Math.max(0,n.hammer-dt);n.armR.rotation.x=(face&&(tp||tz&&(!n.unarmed||n.kid&&n.rec&&n.rec.gun)||tf||n.threatT>0&&!n.unarmed))?-1.5:n.hammer>0?-1.2-Math.sin(n.hammer*20)*.6:-.3-s*.3;
+  if(n.threatT>0&&(n.unarmed||n.kid)&&!tf&&!tz){n.armL.rotation.x=n.armR.rotation.x=-2.8}
+  n.flAt=(tp||tz||tf)&&face?face:null;
   n.g.rotation.x=-n.lie*Math.PI/2;if(n.lie>.5&&tz&&tzd<8){n.st='idle';n.lie=0}
+  try{npcLightWake(n);kidGunTick(n,dt);npcTalkTick(n,dt,night,!!(tp||tz||tf));if(!tp&&!tf)npcMeetTick(n,dt);npcTipTick(n,night)}catch(e){}
   if(!MENU_SIM&&players.every(p=>n.pos.distanceTo(p.pos)>110)){scene.remove(n.g);n.gone=true;n.follow=null;if(n.bld)n.bld.claimed=null;n.rec.out=null;n.rec.hp=Math.max(30,n.hp)}
 }
 function spawnNPCsNear(){
@@ -9414,11 +9722,14 @@ function updEerie(dt){if(!AC||!running)return;eerieT-=dt;if(eerieT>0)return;cons
   else if(k<.82){sNoise(R(2.5,4.5),R(900,1500),.06,'bandpass',R(10,18),.6)}
   else{sNoise(R(3,5),R(160,240),.09,'lowpass',.7,.7,true)}}catch(e){}sAt=null;sMul=1}
 // ---------------- car alarms, flat tyres, flat batteries
-function carAlarm(v){if(v.two||v.driver||v.npcD)return;if(v.alarmable===undefined)v.alarmable=rng()<.3;if(!v.alarmable||v.alarmT>0)return;v.alarmT=22;v.alarmable=false;
+// a hard knock sets off a parked car's alarm (most cars have one) as long as it isn't dead: a flat battery or a wreck stays quiet.
+// It wails with the hazard lights flashing, and can go off again a while after it stops
+function carAlarm(v){if(v.two||v.driver||v.npcD||v.pedal)return;if(v.deadBatt||v.exploded||v.hp<=0)return;if(v.alarmable===undefined)v.alarmable=rng()<.8;if(!v.alarmable||v.alarmT>0||(v.alarmCd||0)>clockT)return;
+  v.alarmT=22;v.alarmCd=clockT+45000;v.hazWas=!!v.haz;v.haz=true;
   for(const p of players)if(p.pos.distanceTo(v.pos)<40)msg(p,'A car alarm starts wailing! Every zombie for blocks around just heard that.')}
 function vehRealism(dt){const cp=viewPos();
   for(const v of vehicles){
-    if(v.alarmT>0){v.alarmT-=dt;v.alT=(v.alT||0)-dt;if(v.alT<=0){v.alT=.45;const d=v.pos.distanceTo(cp);if(d<120)try{playAt(v.pos,()=>sTone(v.alarmHi?460:360,v.alarmHi?470:350,.36,.35,'square',.15))}catch(e){}v.alarmHi=!v.alarmHi;if((v.alN=(v.alN||0)+1)%4===0)noise(v.pos,75)}}
+    if(v.alarmT>0){v.alarmT-=dt;if(v.alarmT<=0||v.deadBatt||v.exploded){v.alarmT=0;v.haz=!!v.hazWas}v.alT=(v.alT||0)-dt;if(v.alT<=0){v.alT=.45;const d=v.pos.distanceTo(cp);if(d<120)try{playAt(v.pos,()=>sTone(v.alarmHi?460:360,v.alarmHi?470:350,.36,.35,'square',.15))}catch(e){}v.alarmHi=!v.alarmHi;if((v.alN=(v.alN||0)+1)%4===0)noise(v.pos,75)}}
     // tyres: rubble, broken glass and spike traps puncture them at speed
     if(v.driver&&!v.pedal&&Math.abs(v.speed)>4){const b=get(vc(v.pos.x),v.gy,vc(v.pos.z)),b1=get(vc(v.pos.x),v.gy+1,vc(v.pos.z));if((isRub(b)||isRub(b1)||traps.some(t=>t.type==='spikes'&&t.pos.distanceTo(v.pos)<v.L/2))&&rng()<dt*1.2)flatTyre(v)}
     // headlights left on drain the battery
@@ -9436,7 +9747,7 @@ function realismTick(dt){if((crackT-=dt)<=0){crackT=R(.15,.5);const cp=viewPos()
   if((lampNoiseT-=dt)<=0){lampNoiseT=5;if(dayLight()<.3)for(const s of litSet){const[x,y,z]=bulbPos(s);noise(new V3(x,y,z),16)}}
   // the flashlight eats batteries
   for(const p of players){if(p.torch&&!p.creative){p.batt=Math.max(0,(p.batt??100)-dt*100/300);if(p.batt<=0){if(p.inv.batteries>0){p.inv.batteries--;p.batt=100;msg(p,'Swapped in fresh batteries')}else{p.torch=false;msg(p,'Your flashlight dies. Find batteries.')}}}
-    if(!p.torchAuto&&dayLight()<.25&&(p.batt??100)>0&&!p.torch){p.torchAuto=1;p.torch=true;msg(p,'It is pitch dark. Flashlight on (T to toggle) — it runs on batteries.')}
+    if(!p.torchAuto&&dayLight()<.25&&(p.batt??100)>0&&!p.torch){p.torchAuto=1;msg(p,'It is getting dark. Press T for your flashlight (it runs on batteries).')} // (only a reminder: it never switches itself on)
     if(p.reload>0){p.reload-=dt;if(p.reload<=0){const take=Math.min(gunOf(p).mag-(p.mag|0),p.inv.ammo|0);p.mag=(p.mag|0)+take;p.inv.ammo-=take;p.jam=false;SND.click();msg(p,`Reloaded (${p.mag}/12)`)}}}
   // footprints in snow
   if(WX.type==='snow'&&WX.amt>.3)for(const p of players){if(p.vehicle||p.dead>0||underground(p.pos))continue;const d=Math.hypot(p.pos.x-(p.lfx??1e9),p.pos.z-(p.lfz??1e9));if(d>.7){p.lfx=p.pos.x;p.lfz=p.pos.z;footprint(p.pos.x,p.pos.y,p.pos.z,p.yaw,(p.fpSide=-(p.fpSide||1)))}}
@@ -9485,7 +9796,7 @@ function update(dt){
       if(DRIP.rp.length<60)DRIP.rp.push({x,y:y+.012,z,t:0,s:.9});
       // a ring where the sheet of spray comes back down, behind the tyre
       if(sp>2&&DRIP.rp.length<60){const tl=.4+sp*.09;DRIP.rp.push({x:x-fx*sg*tl+fz*b*.2,y:y+.012,z:z-fz*sg*tl-fx*b*.2,t:0,s:.6+sp*.05})}}}}
-  splashTick(dt);try{raceTick(dt)}catch(e){}try{lampTick()}catch(e){}try{lookAtTick(dt)}catch(e){}try{shardTick(dt)}catch(e){console.warn(e)}try{seasonTick(dt)}catch(e){console.warn(e)}try{leafKick(dt)}catch(e){console.warn(e)}try{glbTick(dt)}catch(e){}try{ownMergeTick(dt)}catch(e){console.warn(e)}try{rangeTick(dt)}catch(e){}try{aiLinesTick()}catch(e){}try{autoUnstickTick(dt)}catch(e){console.warn(e)}try{muffleTick()}catch(e){}try{dofTick(dt)}catch(e){}
+  splashTick(dt);try{raceTick(dt)}catch(e){}try{lampTick()}catch(e){}try{lookAtTick(dt)}catch(e){}try{shardTick(dt)}catch(e){console.warn(e)}try{seasonTick(dt)}catch(e){console.warn(e)}try{leafKick(dt)}catch(e){console.warn(e)}try{glbTick(dt)}catch(e){}try{glassCutTick(dt)}catch(e){}try{ownMergeTick(dt)}catch(e){console.warn(e)}try{rangeTick(dt)}catch(e){}try{aiLinesTick()}catch(e){}try{autoUnstickTick(dt)}catch(e){console.warn(e)}try{muffleTick()}catch(e){}try{dofTick(dt)}catch(e){}
   // each car's speed onto its glass, for the rain on it
   for(const v of vehicles){const sp=Math.round((v.speed||0)*4)/4;if(sp===v._gs)continue;v._gs=sp;if(!v._ga){v._ga=[];for(const c of v.g.children)if(c.geometry&&c.geometry.attributes&&c.geometry.attributes.aSpd)v._ga.push(c.geometry.attributes.aSpd)}for(const A of v._ga){A.array.fill(sp);A.needsUpdate=true}}
   let es=0;for(const v of vehicles)if(v.driver&&!v.pedal)es=Math.max(es,Math.abs(v.speed)+1);
@@ -9647,6 +9958,24 @@ $('#dpClose').addEventListener('click',()=>devPanel(false));
  $('#dpRace').addEventListener('click',()=>{const p=players[0];if(!WORLD.race)return msg(p,'[dev] Only in a racing world');const P_=raceTrack().park||(slopePark(0,0,0),raceTrack().park);if(p.vehicle){const v=p.vehicle;v.pos.set((P_.x0+32)*VS,(P_.b+1)*VS,(P_.z0+44.5)*VS);v.gy=P_.b;v.speed=0}else p.pos.set((P_.x0+32)*VS,(P_.b+2)*VS,(P_.z0+44.5)*VS)});
  {const el=$('#dpLadder');el.value=LADDER_K;el.addEventListener('change',()=>{LADDER_K=LADDERS[el.value]?el.value:'balanced';[LADDER,LADDER_RB]=LADDERS[LADDER_K];try{localStorage.setItem('deadground-ladder',LADDER_K)}catch(e){}lodC.rd=-1;for(let k=0;k<NC*NC;k++)if(loaded[k])dirtyC.add(k)})}
  {const el=$('#dpFarMode');el.value=FARMODE;el.addEventListener('change',()=>{FARMODE=el.value==='sky'?'sky':'mesh';try{localStorage.setItem('deadground-farmode',FARMODE)}catch(e){}farModeApply()})}
+ // NPC testing
+ {const bind=(id,k,num)=>{const el=$(id);if(!el)return;el.value=String(NPC_TALK[k]);if(el.selectedIndex<0)el.selectedIndex=0;el.addEventListener('change',()=>{const v=el.value;NPC_TALK[k]=num?+v:v;npcTalkSave()})};
+  {const el=$('#dpNtShow');el.value=NPC_TALK.show?'1':'0';el.addEventListener('change',()=>{NPC_TALK.show=el.value==='1';if(!NPC_TALK.show)for(const n of npcs)npcBubOff(n);npcTalkSave()})}
+  {const el=$('#dpNtRate');el.value=NPC_TALK.on?String(NPC_TALK.rate):'0';if(el.selectedIndex<0)el.value='1';el.addEventListener('change',()=>{const v=+el.value;NPC_TALK.on=v>0;NPC_TALK.rate=v||1;npcTalkSave()})}
+  bind('#dpNtTask','force');bind('#dpNtThreat','threat',1);bind('#dpNtWar','war',1);bind('#dpNtLove','loveAt',1);
+  {const el=$('#dpNtAmb');el.value=NPC_TALK.ambushNow?'1':'0';el.addEventListener('change',()=>{NPC_TALK.ambushNow=el.value==='1';npcTalkSave()})}
+  $('#dpNtTask').addEventListener('change',()=>{if(NPC_TALK.force)for(const n of npcs)if(n.task&&!n.dead){n.task=null;n.st=n.st==='sleep'?'sleep':'idle';n.stT=0}});
+  $('#dpNpcGo').addEventListener('click',()=>{const p=players[0];if(!p||!running){return}const k=$('#dpNpcK').value;const ns=npcDevSpawn(p,k);msg(p,ns.length?`Spawned ${ns.map(n=>n.name).join(', ')}`:'No room to spawn here')});
+  $('#dpNpcWar').addEventListener('click',()=>{if(!npcWarStart())msg(players[0],'Need two groups nearby for a war: spawn a gang or some soldiers first')});
+  $('#dpNpcPeace').addEventListener('click',()=>{npcWarsEnd();AMBUSHES=[];for(const n of npcs){if(n.grudge)n.grudge.clear();n.foe=null}msg(players[0],'All wars and ambushes called off')});
+  $('#dpNpcLoot').addEventListener('click',()=>{const p=players[0];const n=p&&nearestNPC(p,60);if(!n){msg(p,'No NPC nearby');return}n.carry={food:4,ammo:12,bandage:2};n.sack.visible=true;msg(p,`${n.name} is now carrying a full sack`)});
+  $('#dpNpcNight').addEventListener('click',()=>{tDay=.75;msg(players[0],'It is now night')});
+  const kidNear=()=>{const p=players[0];let b=null,bd=60;for(const n of npcs)if(n.kid&&!n.dead){const d=n.pos.distanceTo(p.pos);if(d<bd){bd=d;b=n}}return b};
+  $('#dpKidGive').addEventListener('click',()=>{if(!kidGunGive(kidNear(),true))msg(players[0],'No kid nearby: spawn a family first')});
+  $('#dpKidTake').addEventListener('click',()=>{if(!kidGunGive(kidNear(),false))msg(players[0],'No kid nearby: spawn a family first')});
+  $('#dpNpcBuild').addEventListener('click',()=>{const p=players[0];let b=null,bd=60;for(const n of npcs)if(n.kind==='survivor'&&!n.dead){const d=n.pos.distanceTo(p.pos);if(d<bd){bd=d;b=n}}
+    if(!b){msg(p,'No survivor nearby: spawn some first');return}b.st='idle';if(!shelterStart(b))msg(p,`${b.name} can't find flat open ground nearby to build on`)});
+  $('#dpNpcClear').addEventListener('click',()=>{for(const n of npcs)if(n.devSpawn){npcBubOff(n);scene.remove(n.g);n.gone=true;if(n.rec){n.rec.alive=false;n.rec.out=null}}npcs=npcs.filter(n=>!n.gone)});}
  {const el=$('#dpAiLines');el.addEventListener('change',()=>{DEVX.aiLines=el.value==='1'})}
  {const el=$('#dpVmul');el.addEventListener('change',()=>{DEVX.vmul=+el.value})}
  {const el=$('#dpNpcMode');el.addEventListener('change',()=>{DEVX.npcMode=el.value;for(const n of npcs){if(!el.value)continue;n.aggr=el.value==='aggr';n.zhunt=el.value==='zhunt'}})}
@@ -10136,8 +10465,7 @@ function lsTick(){if(!LS.on||!running)return;
   if(++LS.fr>3){$('#lsFill').style.width='100%';$('#lsPct').textContent='100%';$('#lsStep').textContent='Fully loaded';$('#lsList').innerHTML=LS_PH.map(n=>`<div style="color:#a3ae5e">&#10003; ${n}</div>`).join('');
     LS.on=false;LS.bg=pendR.size?pendR.size:null;clockT=performance.now();setTimeout(shaderCheck,2500);setTimeout(()=>{if(!LS.on)$('#loadScr').classList.add('hidden')},450)}}
 function bgTick(){const el=$('#bgLoad');if(!el)return;if(!running){LS.bg=null;el.classList.add('hidden');return}if(LS.bg==null)return;const n=pendR.size;
-  if(n>0){el.classList.remove('hidden');el.textContent=`Loading land further out… ${Math.floor(100*(1-n/LS.bg))}%`}
-  else{LS.bg=null;el.textContent='World fully loaded';el.classList.remove('hidden');msg(null,'The world around you is fully loaded');setTimeout(()=>{if(LS.bg==null)el.classList.add('hidden')},3000)}}
+  el.classList.add('hidden');if(n<=0)LS.bg=null} // (the land further out still streams in; there's just no note for it any more)
 function withSeed(ns,then){if(genBusy){LS.wait=()=>withSeed(ns,then);return}const btns=document.querySelectorAll('#start button');btns.forEach(b=>b.disabled=true);
   if(ns===seed&&worldReady&&!worldUsed&&WORLD.genRace===!!WORLD.race&&(WORLD.genRange|0)===(WORLD.range|0)){btns.forEach(b=>b.disabled=false);then();return}
   genShow(0);setTimeout(()=>genRun(genAll(false,ns),()=>{setMsg('');cacheStats();btns.forEach(b=>b.disabled=false);then()}),40)}
@@ -10399,7 +10727,7 @@ function pxGrip(c){const k='g'+c;let u=WLI.get(k);if(u)return u;const cv=documen
 function slotLight(c){const v=parseInt(String(c).slice(1),16);if(!(v>=0))return '#e0e0e0';const f=x=>Math.min(255,Math.round(x+(255-x)*.35));return `rgb(${f((v>>16)&255)},${f((v>>8)&255)},${f(v&255)})`}
 // pixel-art icons for the world buttons, in any colour: Play now! (a play triangle), Load in... (an arrow down into a tray: the saved
 // world coming in) and Loading... (an hourglass)
-const WICO={dice:['.XXXXXXXXXX.','XXXXXXXXXXXX','XX..XXXX..XX','XX..XXXX..XX','XXXXXXXXXXXX','XXXXX..XXXXX','XXXXX..XXXXX','XXXXXXXXXXXX','XX..XXXX..XX','XX..XXXX..XX','XXXXXXXXXXXX','.XXXXXXXXXX.'],save:['XXXXXXXXXX..','XX......XXX.','XX......XXXX','XX......XXXX','XXXXXXXXXXXX','XXXXXXXXXXXX','XX........XX','XX........XX','XX........XX','XX........XX','XXXXXXXXXXXX','............'],play:['............','..X.........','..XX........','..XXX.......','..XXXX......','..XXXXX.....','..XXXXX.....','..XXXX......','..XXX.......','..XX........','..X.........','............'],
+const WICO={dice:['.XXXXXXXXXX.','XXXXXXXXXXXX','XX..XXXX..XX','XX..XXXX..XX','XXXXXXXXXXXX','XXXXX..XXXXX','XXXXX..XXXXX','XXXXXXXXXXXX','XX..XXXX..XX','XX..XXXX..XX','XXXXXXXXXXXX','.XXXXXXXXXX.'],save:['XXXXXXXXXX..','XX......XXX.','XX......XXXX','XX......XXXX','XXXXXXXXXXXX','XXXXXXXXXXXX','XX........XX','XX........XX','XX........XX','XX........XX','XXXXXXXXXXXX','............'],play:['............','.XX.........','.XXXX.......','.XXXXXX.....','.XXXXXXXX...','.XXXXXXXXXX.','.XXXXXXXXXX.','.XXXXXXXX...','.XXXXXX.....','.XXXX.......','.XX.........','............'],
   load:['.....XX.....','.....XX.....','.....XX.....','.....XX.....','..XX.XX.XX..','...XXXXXX...','....XXXX....','.....XX.....','X..........X','X..........X','XXXXXXXXXXXX','............'],
   wait:['XXXXXXXXXX..','.X......X...','.X.XXXX.X...','..X.XX.X....','...X..X.....','....XX......','....XX......','...X..X.....','..X.XX.X....','.X.XXXX.X...','.X......X...','XXXXXXXXXX..']},_wico=new Map();
 function wIco(k,c){const id=k+c;if(_wico.has(id))return _wico.get(id);const R=WICO[k];let r='';R.forEach((row,j)=>[...row].forEach((ch,i)=>{if(ch==='X')r+=`<rect x='${i}' y='${j}' width='1' height='1'/>`}));
@@ -10466,5 +10794,38 @@ setTimeout(()=>{if(genBusy||worldReady){setTimeout(iconWarm,1500);return} /* a p
 try{mwInit()}catch(e){}
 updSky();requestAnimationFrame(frame);
 }
+</script>
+<style>
+/* ==== the pixel colour picker (in place of the browser's smooth one) ==== */
+input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-webkit-color-swatch-wrapper{padding:4px}input[type=color]::-webkit-color-swatch{border:none;border-radius:0}input[type=color]::-moz-color-swatch{border:none;border-radius:0}
+#pxPick{position:fixed;z-index:200;display:grid;grid-template-columns:repeat(12,20px);gap:2px;padding:8px;background:#2b2720;border:2px solid #8a8270;box-shadow:4px 4px 0 rgba(0,0,0,.6)}
+#pxPick button{width:20px;height:20px;min-width:0;min-height:0;padding:0;margin:0;border:0;border-radius:0;cursor:pointer;box-shadow:none}
+#pxPick button:hover{box-shadow:inset 0 0 0 2px #fff8ea}#pxPick button.on{box-shadow:inset 0 0 0 2px #000,inset 0 0 0 4px #fff8ea}
+</style>
+<script>
+// clicking a colour box opens a grid of hard-edged squares; picking one sets the box and fires its change, like the browser picker did
+(()=>{const hx=(h,s,l)=>{s/=100;l/=100;const f=n=>{const k=(n+h/30)%12,a=s*Math.min(l,1-l),c=l-a*Math.max(-1,Math.min(k-3,9-k,1));return Math.round(c*255).toString(16).padStart(2,'0')};return '#'+f(0)+f(8)+f(4)};
+  const PAL=[];for(const l of [22,34,46,58,70,82])for(let i=0;i<12;i++)PAL.push(hx(i*30,72,l));for(let i=0;i<12;i++)PAL.push(hx(0,0,Math.round(i*100/11)));
+  let box=null,inp=null;
+  function close(){if(box){box.remove();box=null;inp=null}}
+  function open(el){close();inp=el;box=document.createElement('div');box.id='pxPick';box.setAttribute('role','listbox');box.setAttribute('aria-label','Colours');const cur=(el.value||'').toLowerCase();
+    for(const c of PAL){const b=document.createElement('button');b.type='button';b.style.background=c;b.title=c;b.setAttribute('aria-label',c);if(c===cur)b.classList.add('on');
+      b.addEventListener('click',e=>{e.stopPropagation();const t=inp;t.value=c;close();t.dispatchEvent(new Event('input',{bubbles:true}));t.dispatchEvent(new Event('change',{bubbles:true}));t.focus()});box.appendChild(b)}
+    document.body.appendChild(box);const r=el.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight;
+    let x=Math.min(Math.max(4,r.left),innerWidth-w-4),y=r.bottom+4;if(y+h>innerHeight-4)y=Math.max(4,r.top-h-4);box.style.left=x+'px';box.style.top=y+'px';
+    (box.querySelector('.on')||box.firstChild).focus()}
+  document.addEventListener('click',e=>{const t=e.target;if(t instanceof HTMLInputElement&&t.type==='color'){e.preventDefault();if(inp===t)close();else open(t);return}if(box&&!box.contains(t))close()},true);
+  document.addEventListener('keydown',e=>{if(!box)return;if(e.key==='Escape'){e.stopPropagation();e.preventDefault();const t=inp;close();t&&t.focus();return}
+    const bs=[...box.children],i=bs.indexOf(document.activeElement),d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-12,ArrowDown:12}[e.key];if(d&&i>=0){e.preventDefault();e.stopPropagation();const j=i+d;if(bs[j])bs[j].focus()}},true);
+  addEventListener('resize',close);document.addEventListener('scroll',e=>{if(box&&!box.contains(e.target))close()},true)})();
+</script>
+<script>
+// how much the top bar's contents shrink on a narrow window: the centred tabs need the wider of the two sides on both sides
+(()=>{function barFit(){const W=innerWidth;let z=1;if(W<530){const L=document.getElementById('stLogo'),C=document.getElementById('coinBadge'),T=document.getElementById('stTabs');
+  document.documentElement.style.setProperty('--barZ','1');const tabs=[...T.children].filter(b=>b.tagName==='BUTTON'&&b.id!=='hideUi').reduce((a,b)=>a+b.offsetWidth,0)+4*Math.max(0,T.querySelectorAll(':scope>button').length-2),
+  l=(L?L.offsetWidth:0)+4,c=(C?C.offsetWidth:0)+4;
+  // tabs (scaled) centred, the title (scaled) on the left, the coins (full size) + Hide UI (scaled) on the right
+  z=Math.max(.4,Math.min(1,W/(2*l+tabs),(W-2*c)/(2*56+tabs)))}document.documentElement.style.setProperty('--barZ',z.toFixed(3))}
+  addEventListener('resize',barFit);if(document.readyState==='loading')addEventListener('DOMContentLoaded',barFit);else barFit();setTimeout(barFit,500);setInterval(barFit,2000)})();
 </script>
 </body></html>
