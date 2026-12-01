@@ -61,14 +61,12 @@ h1,h2,h3{font-family:DGPixel,'VT323',sans-serif;font-weight:400;letter-spacing:.
 /* coins: one count, top right of the start screen, on every tab */
 #coinBadge{position:fixed;top:calc(12px + env(safe-area-inset-top));right:calc(12px + env(safe-area-inset-right));z-index:28;display:flex;align-items:center;gap:6px;padding:6px 10px;background:#2a2620;border:2px solid #4a4334;border-bottom-width:4px;color:#e0b030;font:22px/1 DGPixel,'VT323',monospace;pointer-events:none}
 #coinBadge img{width:20px;height:20px;image-rendering:pixelated;display:block}
-@media (max-width:600px){#stTabs{justify-content:flex-start;padding-left:calc(62px + env(safe-area-inset-left))}#stTabs button{padding:6px 7px}#stTabs img{width:26px;height:26px}#hideUi{padding:6px 7px}#hideUi img{width:26px;height:26px}#coinBadge{top:calc(10px + env(safe-area-inset-top));padding:5px 8px;font-size:19px}#coinBadge img{width:16px;height:16px}}
 #stTabs{flex-wrap:wrap}
 /* every tab and sub-tab button is a square, packed edge to edge */
 #stTabs,#stSub{gap:0!important}#stSub{padding:0!important;margin-top:-2px}#stTabs>button,#stSub>button{box-sizing:border-box;min-height:0!important;min-width:0!important;padding:0!important;display:flex;align-items:center;justify-content:center;border-bottom-width:2px!important}
 #stTabs>button{width:56px;height:56px}#stSub>button{width:42px;height:42px}#stTabs>button+button:not(#hideUi+button),#stSub>button+button{margin-left:-2px}
 #stTabs>button.on:not(#hideUi){position:relative;z-index:4}#stSub>button.on{position:relative;z-index:1}
 #stTabs>button:not(#hideUi){position:relative;z-index:3}#stSub{position:relative;z-index:1} /* (anything above the sub-tab row is hidden, so the row comes out from under the tab bar) */ /* (the tabs sit over their sub-tabs, which slide out from under them) */
-@media (max-width:600px){#stTabs>button{width:46px;height:46px}#stSub>button{width:38px;height:38px}}
 /* a tab's sub-categories, in a row under the tabs while that tab is open */
 #stSub{flex-basis:100%;display:flex;justify-content:inherit;gap:4px;padding:6px 0 0}#stSub:empty{display:none}
 #stTabs #stSub button{padding:6px 12px;line-height:0;border-bottom-width:2px}#stSub img{width:24px;height:24px;image-rendering:pixelated;display:block}
@@ -553,8 +551,6 @@ body:not(.touch) .stats .arm,body:not(.touch) .stats .cond{grid-column:1/-1;text
 .dlgBody{scrollbar-gutter:stable}
 #slots>[data-pick]{margin:0!important;flex:none}
 .wInfo{color:#c8bfa8;font-weight:normal}.wP{white-space:nowrap}.wB1{font-style:normal}
-@media (max-width:600px){#slots button.wSv,#slots button.wEd,#slots button.wbtn{width:40px!important;height:40px!important;min-width:40px!important}#slots [data-pick]{gap:6px!important;padding-right:6px!important}
-  .wNm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wInfo{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;font-size:15px;line-height:19px;margin-top:2px}.wB1{display:none}} /* (narrow: mode and days on their own line under the name, so every world is the same height) */
 /* sizes: every control in the menus is 48px tall (text boxes, drop-downs, text buttons); icon buttons are 48px squares; rows of
    fields are spaced 12px apart */
 :is(#start,.screen,.kit) :is(.row,#pBtns,#pRspAsk)>button:not(.wbtn):not(.wEd):not(.wSv):not(.dlgX):not(.icoBtn),#pd1,#pd2,#pdNo,#setBack,#bugGo{height:48px;min-height:48px;box-sizing:border-box;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;line-height:1}
@@ -577,23 +573,20 @@ button.icoBtn img{width:28px;height:28px;image-rendering:pixelated;display:block
 /* a grey bar, the tabs' own colour, runs across the top behind the tab row (not down behind the sub-tabs) */
 #start #stTabs{background:none!important}
 #start:not(.uiOff) #stTabs::before{content:'';position:absolute;left:0;right:0;top:0;height:72px;background:#2b2720;box-shadow:0 2px 0 var(--btn-edge);z-index:-1;pointer-events:none}
-@media (max-width:600px){#start:not(.uiOff) #stTabs::before{height:62px}}
 /* the bar is exactly the tabs' height: the tabs, Hide UI and the coins sit flush along the top edge inside it */
 #stTabs{padding-top:env(safe-area-inset-top)!important}#start:not(.uiOff) #stTabs::before{height:calc(56px + env(safe-area-inset-top))}
 #hideUi{top:env(safe-area-inset-top)!important;left:env(safe-area-inset-left)!important;width:56px;height:56px;padding:0!important;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
 #coinBadge{top:env(safe-area-inset-top)!important;right:env(safe-area-inset-right)!important;height:56px;box-sizing:border-box}
-@media (max-width:600px){#start:not(.uiOff) #stTabs::before{height:calc(46px + env(safe-area-inset-top))}#hideUi,#coinBadge{height:46px}#hideUi{width:46px}}
 /* the game's name at the very left of the bar */
 #stLogo{position:fixed;top:env(safe-area-inset-top);left:env(safe-area-inset-left);z-index:28;height:56px;line-height:56px;padding:0 14px;font:24px/56px DGPixel,'VT323',monospace;color:var(--rust);text-shadow:2px 2px 0 #3a0d07;white-space:nowrap;pointer-events:none}
 #start.uiOff #stLogo{visibility:hidden}
-/* the line under the name sits beside it in the bar (two small lines) where there's room either side of the tabs; on narrower
-   screens it stays under the Play page's title instead */
-#stLogo{display:flex;align-items:center;gap:12px}#stTag{display:none;font:12px/15px DGPixel,'Pixelify Sans',monospace;color:var(--dim);text-shadow:none;white-space:normal;width:190px}
-@media (min-width:960px){#stTag{display:block}#stMain>p.sub{display:none}}
-@media (max-width:600px){#stLogo{height:46px;line-height:46px;font-size:18px;padding:0 10px}#stTabs{padding-left:calc(136px + env(safe-area-inset-left))!important}}
+/* the line under the name always lives in the top bar: beside the name (two small lines) where there's room either side of the
+   tabs; on narrower screens on a thin strip of the bar under the tabs, across the whole width */
+#stMain>p.sub{display:none}
+#stLogo{display:flex;align-items:center;gap:12px}#stTag{font:12px/15px DGPixel,'Pixelify Sans',monospace;color:var(--dim);text-shadow:none;white-space:normal;width:190px}
 /* Hide UI: at the very right of the top bar (it stays there while the rest is hidden); the coins sit just left of it */
 #hideUi{left:auto!important;right:env(safe-area-inset-right)!important}
-#coinBadge{right:calc(56px + env(safe-area-inset-right))!important}@media (max-width:600px){#coinBadge{right:calc(46px + env(safe-area-inset-right))!important}}
+#coinBadge{right:calc(56px + env(safe-area-inset-right))!important}
 /* dialog forms (Create new world, Edit): every field's name sits above it and the field fills its column, so the rows line up */
 #newDlg .row>label,#edDlg .row>label{display:flex;flex-direction:column;gap:4px;flex:1 1 160px;min-width:0;font-size:16px;color:var(--dim)}
 #newDlg .row>label>select,#newDlg .row>label>input,#edDlg .row>label>select,#edDlg .row>label>input:not([type=color]){width:100%!important;max-width:100%;box-sizing:border-box}
@@ -604,6 +597,23 @@ button.icoBtn img{width:28px;height:28px;image-rendering:pixelated;display:block
    (conditions above them) */
 body:not(.touch) .stats,body.touch .hot .stats{grid-template-columns:repeat(2,1fr)!important}
 .stats .cond{grid-row:1}.stats .tp{grid-column:1;grid-row:2}.stats .ar{grid-column:1;grid-row:3}.stats .hp{grid-column:1;grid-row:4}.stats .st{grid-column:2;grid-row:2}.stats .wt{grid-column:2;grid-row:3}.stats .fd{grid-column:2;grid-row:4}
+/* the tabs (and their sub-tabs) are always centred on the screen, whatever its size; on small phones the name gets smaller to make room */
+#stTabs{justify-content:center!important;padding-left:env(safe-area-inset-left)!important;padding-right:env(safe-area-inset-right)!important}
+/* ==== one size for everything on the start screen, at every window width ====
+   text and buttons never shrink on a narrow window; where a row can't fit, things move to another row of the top bar instead */
+#stTabs>button,#hideUi{width:56px!important;height:56px!important;padding:0!important}#stTabs img,#hideUi img{width:36px!important;height:36px!important}
+#stSub>button{width:42px!important;height:42px!important}#stSub img{width:24px!important;height:24px!important}
+#coinBadge{height:56px!important;padding:0 12px!important;font-size:22px!important;gap:6px!important}#coinBadge img{width:20px!important;height:20px!important}
+#stLogo{height:56px;font-size:24px;line-height:56px;padding:0 14px}
+#slots button.wSv,#slots button.wEd,#slots button.wbtn{width:48px!important;height:48px!important;min-width:48px!important}
+.wNm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wInfo{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px;line-height:19px;margin-top:2px}.wB1{display:none}
+/* the top bar's rows. Wide: the name and its line, the tabs in the middle, the coins and Hide UI, all on one row */
+#start:not(.uiOff) #stTabs::before{height:calc(56px + env(safe-area-inset-top))!important}#start.hasSub{padding-top:110px!important}
+/* narrow: the name and the coins move down to a second row of the bar (the tabs and Hide UI stay on the top one) */
+@media (max-width:599px){#stLogo{top:calc(56px + env(safe-area-inset-top))}#coinBadge{top:calc(56px + env(safe-area-inset-top))!important;right:env(safe-area-inset-right)!important}
+  #start:not(.uiOff) #stTabs::before{height:calc(112px + env(safe-area-inset-top))!important}#stSub{margin-top:56px!important}#start.hasSub{padding-top:166px!important}}
+/* a world's name keeps at least 150px: where the row is too narrow for it and its buttons, the buttons go on a line of their own under it */
+#slots [data-pick]>label{min-width:150px;flex:1 1 150px!important}#slots [data-pick]>label+button{margin-left:auto}
 </style></head><body>
 <script>
 // never zoom on phones, whatever is tapped. Browsers (iPhones especially) ignore user-scalable=no, so: a second tap within 350 ms is
@@ -646,7 +656,7 @@ body:not(.touch) .stats,body.touch .hot .stats{grid-template-columns:repeat(2,1f
 </div>
 <div id="coinBadge" title="Coins" aria-label="Coins"><img id="coinIco" alt=""><b id="coinN">0</b></div>
 <div id="stFoot"><span><b style="font:bold 13px system-ui,sans-serif">©</b> 2026 Dead Ground</span><a href="#" data-legal="terms">Terms</a><a href="#" data-legal="privacy">Privacy</a><a href="#" id="footBug">Report a bug</a><span id="footVer"></span></div>
-<div id="stLogo">Dead Ground<span id="stTag">The ground is patient; it already knows your name.</span></div>
+<div id="stLogo">Dead Ground</div>
 <div id="stTabs" role="tablist"><button id="hideUi" type="button" title="Hide UI" aria-label="Hide UI" aria-pressed="false"><img alt=""></button><button type="button" role="tab" data-tab="main" class="on" title="Home" aria-label="Home"><img alt=""></button><button type="button" role="tab" data-tab="login" title="Profile" aria-label="Profile"><img alt=""></button><button type="button" role="tab" data-tab="set" title="Settings" aria-label="Settings"><img alt=""></button></div>
 <div class="kit hidden" id="stSet"><h1>Settings</h1><div id="stSetRows" style="display:flex;flex-direction:column;gap:12px"></div>
   <h2 style="margin:28px 0 8px">Report a bug</h2><textarea id="bugTxt" rows="4" placeholder="What happened, and what were you doing when it did?" style="width:100%;box-sizing:border-box"></textarea>
