@@ -690,6 +690,10 @@ body #stLogo{left:calc(56px + env(safe-area-inset-left))}
 #coinBadge b{text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000,-1px -1px #000,1px -1px #000,-1px 1px #000,1px 1px #000}
 /* no coin counter in the top bar (the count still updates, hidden, and names the coins entry in the menu) */
 body #coinBadge{display:none!important}
+/* the name of the section you're looking at, in the middle of the top bar */
+#stTitle{position:fixed;top:env(safe-area-inset-top);left:calc(64px + env(safe-area-inset-left));right:calc(64px + env(safe-area-inset-right));z-index:27;height:56px;display:flex;align-items:center;justify-content:center;pointer-events:none;
+  font:20px/1 DGPixel,'VT323',monospace;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000,-1px -1px #000,1px -1px #000,-1px 1px #000,1px 1px #000}
 </style></head><body>
 <script>
 // never zoom on phones, whatever is tapped. Browsers (iPhones especially) ignore user-scalable=no, so: a second tap within 350 ms is
@@ -7824,7 +7828,7 @@ function initPicEd(){const pal=$('#picPal');pal.innerHTML=PAL.map((c,i)=>`<b dat
        if(t===prev){draw();return}
        snakeTab=t;++snakeGen;draw()};
      let snakeTab='main',snakeGen=0; // (no animation: a tab's sub-tabs just appear)
-     window.homeSub=k=>{cur.main=k;window.stTab('main')};window.stGo=(t,k)=>{cur[t]=k;window.stTab(t)};window.stMenuInfo=()=>({tab,cur,SUBS,ico:subIco});window.stTab('main')}
+     window.homeSub=k=>{cur.main=k;window.stTab('main')};window.stGo=(t,k)=>{cur[t]=k;window.stTab(t)};window.stMenuInfo=()=>({tab,cur,SUBS,ico:subIco,anchor});window.stTab('main')}
     // the tabs are pixel icons: a house, a gear, a person (12x12, scaled up with crisp pixels)
     const ICO={main:['     ##     ','    ####    ','   ######   ','  ########  ',' ########## ','  ########  ','  ########  ','  ###  ###  ','  ###  ###  ','  ###  ###  ','  ###  ###  ','            '],
       set:['    ####    ',' ## #### ## ',' ########## ','  ########  ','####    ####','####    ####','####    ####','####    ####','  ########  ',' ########## ',' ## #### ## ','    ####    '],
@@ -11728,6 +11732,18 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
   {const pp=document.getElementById('profPanel'),av=document.getElementById('stAvatar');if(pp&&av&&av.parentElement===W)W.insertBefore(pp,av)}
   // pages added to the start screen later are moved in too
   new MutationObserver(move).observe(S,{childList:true});new MutationObserver(()=>{if(F&&W.lastElementChild!==F)W.appendChild(F)}).observe(W,{childList:true})})();
+// ---- the top bar's title: the sub-tab section you're looking at (the one whose heading has passed the top third of the page),
+// updated as you scroll and when you change tabs
+(()=>{const S=document.getElementById('start');if(!S)return;const E=document.createElement('div');E.id='stTitle';E.setAttribute('aria-live','polite');S.appendChild(E);
+  const name=(k,n)=>{if(k!=='coins')return n;const c=document.getElementById('coinN');return((c&&c.textContent.trim())||'0')+' coins'};
+  const up=()=>{const I=window.stMenuInfo&&window.stMenuInfo(),W=document.getElementById('stScroll');if(!I||!W)return;const L=I.SUBS[I.tab]||[];if(!L.length){E.textContent='';return}
+    const line=W.getBoundingClientRect().top+W.clientHeight/3;let pick=L[0];
+    const bottom=!W.style.paddingBottom&&W.scrollTop+W.clientHeight>=W.scrollHeight-2,wb=W.getBoundingClientRect().bottom; // (at the very end, the last section on screen)
+    for(const[k,n]of L){const a=I.anchor(I.tab,k);if(!a||a.offsetParent===null)continue;const y=a.getBoundingClientRect().top;if(y<=line||(bottom&&y<wb-40))pick=[k,n]}
+    const t=name(pick[0],pick[1]);if(E.textContent!==t)E.textContent=t};
+  let q=0;const sch=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;up()})};
+  const hook=()=>{const W=document.getElementById('stScroll');if(W&&!W._tl){W._tl=1;W.addEventListener('scroll',sch,{passive:true})}sch()};
+  hook();setInterval(hook,400);addEventListener('resize',sch)})();
 // ---- the footer's height, for the start screen's scrolling area to stop at
 (()=>{const f=document.getElementById('stFoot');if(!f)return;const up=()=>document.documentElement.style.setProperty('--footH',(f.offsetHeight||0)+'px');up();
   if(window.ResizeObserver)new ResizeObserver(up).observe(f);addEventListener('resize',up);setTimeout(up,500)})();
