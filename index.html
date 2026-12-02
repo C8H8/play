@@ -645,15 +645,25 @@ body.npcv #coords{top:calc(60px + env(safe-area-inset-top))!important}body.npcv 
 #stTabs #stMenuBtn{position:fixed!important;top:env(safe-area-inset-top);left:env(safe-area-inset-left);right:auto;z-index:29!important;width:56px!important;height:56px!important;margin:0!important;padding:0!important;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
 body #stLogo{left:calc(56px + env(safe-area-inset-left))}
 #stTabs>button[data-tab]{display:none!important;position:fixed!important;left:env(safe-area-inset-left);right:auto;z-index:30;width:200px!important;height:52px!important;margin:0!important;padding:0 14px!important;justify-content:flex-start!important;gap:12px;box-sizing:border-box;box-shadow:4px 4px 0 rgba(0,0,0,.45)}
-#stTabs.mOpen>button[data-tab]{display:flex!important}
 #stTabs>button[data-tab] img{width:28px!important;height:28px!important}
 #stTabs>button[data-tab]::after{content:attr(title);font:20px/1 DGPixel,'VT323',monospace;color:var(--dim)}
 #stTabs>button[data-tab].on::after{color:var(--ink)}
 #stTabs>button[data-tab="main"]{top:calc(56px / var(--barZ,1) + env(safe-area-inset-top))}
 #stTabs>button[data-tab="login"]{top:calc(56px / var(--barZ,1) + 50px + env(safe-area-inset-top))}
 #stTabs>button[data-tab="set"]{top:calc(56px / var(--barZ,1) + 100px + env(safe-area-inset-top))}
-/* the sub-tabs (play, how to play, updates ...) still hang just under the bar, where they were */
-#stTabs #stSub{margin-top:calc(28px * var(--barZ,1) + 26px)!important}
+/* every tab and all of its sub-tabs are in the menu, so the sub-tab row under the bar is gone (it stays in the page, hidden) */
+#stTabs #stSub{display:none!important}
+#start.hasSub{padding-top:calc(66px + env(safe-area-inset-top))!important}
+#stMenu{position:fixed;left:env(safe-area-inset-left);top:calc(56px + env(safe-area-inset-top));z-index:30;width:min(290px,calc(100vw - 16px));max-height:calc(100% - 66px - env(safe-area-inset-top));overflow-y:auto;display:none;background:#2a2620;border:2px solid #4a4334;box-shadow:4px 4px 0 rgba(0,0,0,.45)}
+#stMenu.open{display:block}
+#stMenu>button{display:flex!important;align-items:center;gap:12px;width:100%!important;height:48px!important;min-height:0!important;min-width:0!important;margin:0!important;padding:0 14px!important;border:0!important;border-bottom:2px solid #4a4334!important;background:#2a2620;box-shadow:none;font:20px/1 DGPixel,'VT323',monospace!important;color:var(--dim);text-align:left;white-space:nowrap;cursor:pointer;transform:none!important;top:auto!important}
+#stMenu>button::before,#stMenu>button::after{content:none!important;display:none!important}
+#stMenu button:last-child{border-bottom:0}
+#stMenu>button.sub{height:42px!important;padding-left:38px!important;background:#211e19}
+#stMenu button img{width:28px;height:28px;image-rendering:pixelated;flex:none}#stMenu button.sub img{width:22px;height:22px}
+#stMenu button:hover{color:var(--ink)}
+#stMenu button.cur{color:var(--ink)}
+#stMenu>button.on{color:var(--ink);background:#3a342a;box-shadow:inset 4px 0 0 var(--rust)}
 /* the bar is scaled down to fit narrow screens; the menu button and its dropdown undo that scaling so they are always full size */
 @media (max-width:529px){#stTabs #stMenuBtn{zoom:calc(1 / var(--barZ,1));top:env(safe-area-inset-top)}
   #stTabs>button[data-tab]{zoom:calc(1 / var(--barZ,1))}
@@ -7787,7 +7797,7 @@ function initPicEd(){const pal=$('#picPal');pal.innerHTML=PAL.map((c,i)=>`<b dat
        if(t===prev){draw();return}
        snakeTab=t;++snakeGen;draw()};
      let snakeTab='main',snakeGen=0; // (no animation: a tab's sub-tabs just appear)
-     window.homeSub=k=>{cur.main=k;window.stTab('main')};window.stTab('main')}
+     window.homeSub=k=>{cur.main=k;window.stTab('main')};window.stGo=(t,k)=>{cur[t]=k;window.stTab(t)};window.stMenuInfo=()=>({tab,cur,SUBS,ico:subIco});window.stTab('main')}
     // the tabs are pixel icons: a house, a gear, a person (12x12, scaled up with crisp pixels)
     const ICO={main:['     ##     ','    ####    ','   ######   ','  ########  ',' ########## ','  ########  ','  ########  ','  ###  ###  ','  ###  ###  ','  ###  ###  ','  ###  ###  ','            '],
       set:['    ####    ',' ## #### ## ',' ########## ','  ########  ','####    ####','####    ####','####    ####','####    ####','  ########  ',' ########## ',' ## #### ## ','    ####    '],
@@ -11683,12 +11693,21 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
   z=Math.max(.4,Math.min(1,W/(2*l+tabs),(W-2*c)/(2*56+tabs)))}document.documentElement.style.setProperty('--barZ',z.toFixed(3))}
   addEventListener('resize',barFit);if(document.readyState==='loading')addEventListener('DOMContentLoaded',barFit);else barFit();setTimeout(barFit,500);setInterval(barFit,2000)})();
 
-// ---- the tab menu: the three-line button opens and closes it; picking a tab, tapping elsewhere or Escape closes it
+// ---- the tab menu: the three-line button opens a list of every tab with all of its sub-tabs under it; picking one goes straight
+// there. Picking something, tapping elsewhere or Escape closes it
 (()=>{const T=document.getElementById('stTabs'),B=document.getElementById('stMenuBtn');if(!T||!B)return;
-  const set=o=>{T.classList.toggle('mOpen',o);B.classList.toggle('on',o);B.setAttribute('aria-expanded',o?'true':'false')};
-  B.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();set(!T.classList.contains('mOpen'))});
-  T.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-tab]'))setTimeout(()=>set(false),0)});
-  document.addEventListener('pointerdown',e=>{if(!T.classList.contains('mOpen'))return;const t=e.target;if(t.closest&&(t.closest('#stMenuBtn')||t.closest('#stTabs>[data-tab]')))return;set(false)},true);
-  addEventListener('keydown',e=>{if(e.key==='Escape'&&T.classList.contains('mOpen'))set(false)})})();
+  const P=document.createElement('div');P.id='stMenu';P.setAttribute('role','menu');T.after(P);
+  const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+  const build=()=>{const I=window.stMenuInfo?window.stMenuInfo():null;let h='';
+    for(const tb of T.querySelectorAll(':scope>button[data-tab]')){const t=tb.dataset.tab,im=tb.querySelector('img'),here=I&&I.tab===t;
+      h+=`<button type="button" role="menuitem" data-go="${t}" class="${here?'cur':''}"><img alt="" src="${im&&im.src||''}">${esc(tb.title)}</button>`;
+      const L=I&&I.SUBS[t]||[];for(const[k,n]of L){const on=here&&I.cur[t]===k;h+=`<button type="button" role="menuitem" class="sub${on?' on':''}" data-go="${t}" data-k="${k}"><img alt="" src="${I.ico(k,on)}">${esc(n)}</button>`}}
+    P.innerHTML=h};
+  const set=o=>{if(o)build();P.classList.toggle('open',o);T.classList.toggle('mOpen',o);B.classList.toggle('on',o);B.setAttribute('aria-expanded',o?'true':'false')};
+  B.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();set(!P.classList.contains('open'))});
+  P.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-go]');if(!b)return;e.preventDefault();const t=b.dataset.go,k=b.dataset.k;
+    if(k&&window.stGo)window.stGo(t,k);else if(window.stTab)window.stTab(t);set(false)});
+  document.addEventListener('pointerdown',e=>{if(!P.classList.contains('open'))return;const t=e.target;if(t.closest&&(t.closest('#stMenuBtn')||t.closest('#stMenu')))return;set(false)},true);
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&P.classList.contains('open'))set(false)})})();
 </script>
 </body></html>
