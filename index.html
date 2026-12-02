@@ -692,6 +692,8 @@ body #stLogo{left:calc(56px + env(safe-area-inset-left))}
 body #coinBadge{display:none!important}
 /* the name of the tab you're on, in the middle of the top bar; the tabs' titles aren't repeated on their pages (sub-tab headings stay) */
 #stSet>h1,#profPanel.inTab>h1,#stMain>#playH{display:none!important}
+/* phones held sideways keep the titles the size they are upright (they'd otherwise grow with the screen's width) */
+@media (orientation:landscape) and (max-height:600px){#start h1,#profPanel.inTab h1{font-size:40px}}
 #stTitle{position:fixed;inset:0;z-index:28;pointer-events:none;overflow:hidden}
 /* every sub-tab heading on the pages has the same space above and below it */
 #stScroll .stSecH{margin:32px 0!important;padding:0!important}
@@ -11788,7 +11790,7 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
   let q=0;const sch=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;fit();layout()})};
   const onScroll=()=>{if(!SDA||!M||M.max<=0)paint()};
   const hook=()=>{const W=document.getElementById('stScroll');if(W&&!W._tl){W._tl=1;W.addEventListener('scroll',onScroll,{passive:true})}sch()};
-  hook();setInterval(hook,400);addEventListener('resize',sch)})();
+  hook();setInterval(hook,400);addEventListener('resize',()=>{tabNow=null;sch()})})(); // (on a resize or rotation the copies are rebuilt, so they match the titles' new size)
 // ---- the footer's height, for the start screen's scrolling area to stop at
 (()=>{const f=document.getElementById('stFoot');if(!f)return;const up=()=>document.documentElement.style.setProperty('--footH',(f.offsetHeight||0)+'px');up();
   if(window.ResizeObserver)new ResizeObserver(up).observe(f);addEventListener('resize',up);setTimeout(up,500)})();
