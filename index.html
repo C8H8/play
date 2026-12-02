@@ -653,7 +653,6 @@ body #stLogo{left:calc(56px + env(safe-area-inset-left))}
 #stTabs>button[data-tab="set"]{top:calc(56px / var(--barZ,1) + 100px + env(safe-area-inset-top))}
 /* every tab and all of its sub-tabs are in the menu, so the sub-tab row under the bar is gone (it stays in the page, hidden) */
 #stTabs #stSub{display:none!important}
-#start.hasSub{padding-top:calc(66px + env(safe-area-inset-top))!important}
 #stMenu{position:fixed;left:env(safe-area-inset-left);top:calc(56px + env(safe-area-inset-top));z-index:30;width:min(290px,calc(100vw - 16px));max-height:calc(100% - 66px - env(safe-area-inset-top));overflow-y:auto;display:none;background:#2a2620;border:2px solid #4a4334;box-shadow:4px 4px 0 rgba(0,0,0,.45)}
 #stMenu.open{display:block}
 #stMenu>button{display:flex!important;align-items:center;gap:12px;width:100%!important;height:48px!important;min-height:0!important;min-width:0!important;margin:0!important;padding:0 14px!important;border:0!important;border-bottom:2px solid #4a4334!important;background:#2a2620;box-shadow:none;font:20px/1 DGPixel,'VT323',monospace!important;color:var(--dim);text-align:left;white-space:nowrap;cursor:pointer;transform:none!important;top:auto!important}
@@ -671,6 +670,13 @@ body #stLogo{left:calc(56px + env(safe-area-inset-left))}
   #stTabs>button[data-tab="login"]{top:calc(106px + env(safe-area-inset-top))}
   #stTabs>button[data-tab="set"]{top:calc(156px + env(safe-area-inset-top))}
   body #stLogo{left:calc(56px / var(--barZ,1) + env(safe-area-inset-left))}}
+/* the start screen's pages scroll in the space between the top bar and the footer, so anything scrolled past is cut off at the
+   bars instead of showing through them. The bars sit outside that space (they're fixed to the screen); --footH is the footer's
+   measured height */
+#start{top:calc(56px + env(safe-area-inset-top))!important;bottom:var(--footH,30px)!important;padding-top:10px!important;padding-bottom:10px!important}
+#start.uiOff{top:0!important;bottom:0!important}
+/* the top bar is see-through like the footer: its bottom edge line, the title and the buttons stay solid */
+#start:not(.uiOff) #stTabs::before{background:transparent!important}
 </style></head><body>
 <script>
 // never zoom on phones, whatever is tapped. Browsers (iPhones especially) ignore user-scalable=no, so: a second tap within 350 ms is
@@ -11693,6 +11699,9 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
   z=Math.max(.4,Math.min(1,W/(2*l+tabs),(W-2*c)/(2*56+tabs)))}document.documentElement.style.setProperty('--barZ',z.toFixed(3))}
   addEventListener('resize',barFit);if(document.readyState==='loading')addEventListener('DOMContentLoaded',barFit);else barFit();setTimeout(barFit,500);setInterval(barFit,2000)})();
 
+// ---- the footer's height, for the start screen's scrolling area to stop at
+(()=>{const f=document.getElementById('stFoot');if(!f)return;const up=()=>document.documentElement.style.setProperty('--footH',(f.offsetHeight||0)+'px');up();
+  if(window.ResizeObserver)new ResizeObserver(up).observe(f);addEventListener('resize',up);setTimeout(up,500)})();
 // ---- the tab menu: the three-line button opens a list of every tab with all of its sub-tabs under it; picking one goes straight
 // there. Picking something, tapping elsewhere or Escape closes it
 (()=>{const T=document.getElementById('stTabs'),B=document.getElementById('stMenuBtn');if(!T||!B)return;
