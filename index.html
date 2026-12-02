@@ -691,7 +691,7 @@ body #stLogo{left:calc(56px + env(safe-area-inset-left))}
 /* no coin counter in the top bar (the count still updates, hidden, and names the coins entry in the menu) */
 body #coinBadge{display:none!important}
 /* the name of the tab you're on, in the middle of the top bar; the tabs' titles aren't repeated on their pages (sub-tab headings stay) */
-#stSet>h1,#profPanel.inTab>h1{display:none!important}
+#stSet>h1,#profPanel.inTab>h1,#stMain>#playH{display:none!important}
 #stTitle{position:fixed;top:env(safe-area-inset-top);left:calc(64px + env(safe-area-inset-left));right:calc(64px + env(safe-area-inset-right));z-index:27;height:56px;display:flex;align-items:center;justify-content:center;pointer-events:none;
   /* styled exactly like the old "Dead Ground" title that sat in the bar */
   font:24px/56px DGPixel,'VT323',monospace;color:var(--rust);text-shadow:2px 2px 0 #3a0d07;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -750,7 +750,7 @@ body #coinBadge{display:none!important}
     <div id="avColRow"><span class="note">Hair colour</span><div id="avCols"></div></div><div id="avItems"></div><p id="avMsg" class="note" style="margin:8px 0 0"></p></div></div>
   <h2 style="margin:28px 0 6px">Get coins</h2><div id="payPacks"></div><p id="payMsg" class="note" style="margin:8px 0 0"></p></div>
 <div class="kit" id="stMain">
-  <h1 style="text-align:center">Play</h1>
+  <h1 id="playH" style="text-align:center">Play</h1>
   <p class="sub" style="text-align:center">The ground is patient; it already knows your name.</p>
   <div class="row hidden" id="wTypeRow"><label>World type <select id="wType"><option value="apoc">Apocalypse: towns, the dead, survival</option><option value="race">Race track: a highway loop and traffic</option><option value="range">Combat arena: blood on every surface, run-overs, bombs</option><option value="wx">Weather lab: rain on glass, sills, signs, posts and every vehicle</option></select></label></div>
   <div class="row hidden">
@@ -11736,7 +11736,7 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
 // ---- the top bar's title: the name of the tab you're on (Home, Profile, Settings); the tabs' own big titles aren't on the pages
 (()=>{const S=document.getElementById('start');if(!S)return;const E=document.createElement('div');E.id='stTitle';E.setAttribute('aria-live','polite');S.appendChild(E);
   const name=(k,n)=>{if(k!=='coins')return n;const c=document.getElementById('coinN');return((c&&c.textContent.trim())||'0')+' coins'};
-  const up=()=>{const I=window.stMenuInfo&&window.stMenuInfo();if(!I)return;const tb=document.querySelector('#stTabs [data-tab="'+I.tab+'"]'),t=tb?tb.title:'';if(E.textContent!==t)E.textContent=t};
+  const up=()=>{const I=window.stMenuInfo&&window.stMenuInfo();if(!I)return;const tb=document.querySelector('#stTabs [data-tab="'+I.tab+'"]'),t=I.tab==='main'?'Play':tb?tb.title:''; /* (Home's page is the Play page: its title shows here, not on the page) */if(E.textContent!==t)E.textContent=t};
   let q=0;const sch=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;up()})};
   const hook=()=>{const W=document.getElementById('stScroll');if(W&&!W._tl){W._tl=1;W.addEventListener('scroll',sch,{passive:true})}sch()};
   hook();setInterval(hook,400);addEventListener('resize',sch)})();
