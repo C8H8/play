@@ -690,7 +690,8 @@ body #stLogo{left:calc(56px + env(safe-area-inset-left))}
 #coinBadge b{text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000,-1px -1px #000,1px -1px #000,-1px 1px #000,1px 1px #000}
 /* no coin counter in the top bar (the count still updates, hidden, and names the coins entry in the menu) */
 body #coinBadge{display:none!important}
-/* the name of the section you're looking at, in the middle of the top bar */
+/* the name of the tab you're on, in the middle of the top bar; the tabs' titles aren't repeated on their pages (sub-tab headings stay) */
+#stSet>h1,#profPanel.inTab>h1{display:none!important}
 #stTitle{position:fixed;top:env(safe-area-inset-top);left:calc(64px + env(safe-area-inset-left));right:calc(64px + env(safe-area-inset-right));z-index:27;height:56px;display:flex;align-items:center;justify-content:center;pointer-events:none;
   /* styled exactly like the old "Dead Ground" title that sat in the bar */
   font:24px/56px DGPixel,'VT323',monospace;color:var(--rust);text-shadow:2px 2px 0 #3a0d07;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -11732,15 +11733,10 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
   {const pp=document.getElementById('profPanel'),av=document.getElementById('stAvatar');if(pp&&av&&av.parentElement===W)W.insertBefore(pp,av)}
   // pages added to the start screen later are moved in too
   new MutationObserver(move).observe(S,{childList:true});new MutationObserver(()=>{if(F&&W.lastElementChild!==F)W.appendChild(F)}).observe(W,{childList:true})})();
-// ---- the top bar's title: the sub-tab section you're looking at (the one whose heading has passed the top third of the page),
-// updated as you scroll and when you change tabs
+// ---- the top bar's title: the name of the tab you're on (Home, Profile, Settings); the tabs' own big titles aren't on the pages
 (()=>{const S=document.getElementById('start');if(!S)return;const E=document.createElement('div');E.id='stTitle';E.setAttribute('aria-live','polite');S.appendChild(E);
   const name=(k,n)=>{if(k!=='coins')return n;const c=document.getElementById('coinN');return((c&&c.textContent.trim())||'0')+' coins'};
-  const up=()=>{const I=window.stMenuInfo&&window.stMenuInfo(),W=document.getElementById('stScroll');if(!I||!W)return;const L=I.SUBS[I.tab]||[];if(!L.length){E.textContent='';return}
-    const line=W.getBoundingClientRect().top+W.clientHeight/3;let pick=L[0];
-    const bottom=!W.style.paddingBottom&&W.scrollTop+W.clientHeight>=W.scrollHeight-2,wb=W.getBoundingClientRect().bottom; // (at the very end, the last section on screen)
-    for(const[k,n]of L){const a=I.anchor(I.tab,k);if(!a||a.offsetParent===null)continue;const y=a.getBoundingClientRect().top;if(y<=line||(bottom&&y<wb-40))pick=[k,n]}
-    const t=name(pick[0],pick[1]);if(E.textContent!==t)E.textContent=t};
+  const up=()=>{const I=window.stMenuInfo&&window.stMenuInfo();if(!I)return;const tb=document.querySelector('#stTabs [data-tab="'+I.tab+'"]'),t=tb?tb.title:'';if(E.textContent!==t)E.textContent=t};
   let q=0;const sch=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;up()})};
   const hook=()=>{const W=document.getElementById('stScroll');if(W&&!W._tl){W._tl=1;W.addEventListener('scroll',sch,{passive:true})}sch()};
   hook();setInterval(hook,400);addEventListener('resize',sch)})();
