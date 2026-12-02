@@ -11737,7 +11737,9 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
   const build=()=>{const I=window.stMenuInfo?window.stMenuInfo():null;let h='';
     for(const tb of T.querySelectorAll(':scope>button[data-tab]')){const t=tb.dataset.tab,im=tb.querySelector('img'),here=I&&I.tab===t;
       h+=`<button type="button" role="menuitem" data-go="${t}" class="${here?'cur':''}"><img alt="" src="${im&&im.src||''}">${esc(tb.title)}</button>`;
-      const L=I&&I.SUBS[t]||[];for(const[k,n]of L){const on=here&&I.cur[t]===k;h+=`<button type="button" role="menuitem" class="sub${on?' on':''}" data-go="${t}" data-k="${k}"><img alt="" src="${I.ico(k,on)}">${esc(n)}</button>`}}
+      const L=I&&I.SUBS[t]||[];for(const[k,n0]of L){const on=here&&I.cur[t]===k;
+        // the coins entry is named with how many coins you have (read off the coin counter in the bar when the menu opens)
+        const cn=document.getElementById('coinN'),n=k==='coins'?((cn&&cn.textContent.trim())||'0'):n0;h+=`<button type="button" role="menuitem" class="sub${on?' on':''}" data-go="${t}" data-k="${k}"><img alt="" src="${I.ico(k,on)}">${esc(n)}</button>`}}
     P.innerHTML=h};
   const set=o=>{if(o)build();P.classList.toggle('open',o);T.classList.toggle('mOpen',o);B.classList.toggle('on',o);B.setAttribute('aria-expanded',o?'true':'false')};
   B.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();set(!P.classList.contains('open'))});
