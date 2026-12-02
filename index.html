@@ -239,7 +239,7 @@ button.avExp:hover:not(:disabled){background:#332d21}button.avExp img{width:20px
 #payPacks{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.payP{display:flex;flex-direction:column;gap:4px;padding:12px;text-align:left}.payP b{color:#e0b030}
 #achList{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}.ach{display:flex;flex-direction:column;gap:3px;padding:8px 10px;border:2px solid #4a4334;background:rgba(0,0,0,.35)}
 .ach span{font-size:12px;color:var(--dim)}.ach em{font-size:12px;font-style:normal;color:#e0b030}.ach i{display:block;height:6px;background:linear-gradient(90deg,var(--olive) var(--p),#2a2620 var(--p))}.ach.ok{border-color:var(--olive)}.ach.ok b{color:#cfe08a}
-#start>.kit,#start>.kit:hover{background:transparent!important;border:0!important;box-shadow:none!important;margin:0 auto!important}
+#start>.kit,#start>.kit:hover,#stScroll>.kit,#stScroll>.kit:hover{background:transparent!important;border:0!important;box-shadow:none!important;margin:0 auto!important}
 #stSet>h1,#profPanel.inTab>h1{margin:0 0 20px} /* the start menu sits straight on the world, no panel behind it */
 #mClose{position:fixed;top:calc(10px + env(safe-area-inset-top));right:max(calc(12px + env(safe-area-inset-right)),calc((100vw - 720px)/2 + 10px));z-index:26;padding:9px 16px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
 #mTitle{padding-right:120px}
@@ -670,11 +670,14 @@ body #stLogo{left:calc(56px + env(safe-area-inset-left))}
   #stTabs>button[data-tab="login"]{top:calc(106px + env(safe-area-inset-top))}
   #stTabs>button[data-tab="set"]{top:calc(156px + env(safe-area-inset-top))}
   body #stLogo{left:calc(56px / var(--barZ,1) + env(safe-area-inset-left))}}
-/* the start screen's pages scroll in the space between the top bar and the footer, so anything scrolled past is cut off at the
-   bars instead of showing through them. The bars sit outside that space (they're fixed to the screen); --footH is the footer's
-   measured height */
-#start{top:calc(56px + env(safe-area-inset-top))!important;bottom:var(--footH,30px)!important;padding-top:10px!important;padding-bottom:10px!important}
-#start.uiOff{top:0!important;bottom:0!important}
+/* the start screen's pages scroll in their own area between the top bar and the footer (#stScroll), so anything scrolled past is
+   cut off at the bars instead of showing through them. The start screen itself stays full-screen and doesn't scroll, so the bars,
+   which are fixed to the screen, are never inside a scrolling box that could clip them (iPhone Safari does). --footH is the
+   footer's measured height */
+#start{overflow:hidden!important;padding:0!important}
+#stScroll{position:absolute;left:0;right:0;top:calc(56px + env(safe-area-inset-top));bottom:var(--footH,30px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;align-items:flex-start;justify-content:center;box-sizing:border-box;padding:10px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left))}
+/* the footer's text has a dark pixel outline so it reads over anything behind it */
+#stFoot,#stFoot a{text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000,-1px -1px #000,1px -1px #000,-1px 1px #000,1px 1px #000}
 /* the top bar is see-through like the footer: its bottom edge line, the title and the buttons stay solid */
 #start:not(.uiOff) #stTabs::before{background:transparent!important}
 </style></head><body>
@@ -7767,7 +7770,7 @@ function initPicEd(){const pal=$('#picPal');pal.innerHTML=PAL.map((c,i)=>`<b dat
   addEventListener('keydown',e=>{if(e.key==='Escape'&&!pp.classList.contains('hidden'))show(false)});profBtnUI();
   // ---- the start screen's tabs: Main menu, Settings, Login (the profile panel, under the tabs)
   {const tabs=[...document.querySelectorAll('#stTabs [data-tab]')];{const ss=$('#stSet');if(ss&&pp)ss.after(pp)}window.stTab=t=>{for(const b of tabs)b.classList.toggle('on',b.dataset.tab===t);$('#stMain').classList.toggle('hidden',t!=='main');$('#stSet').classList.toggle('hidden',t!=='set');$('#stAvatar').classList.toggle('hidden',t!=='avatar');if(t==='avatar')avRender();else AVP.try=null;if(t==='login')walUI();
-      pp.classList.toggle('inTab',t==='login');{const h=pp.querySelector('h1');if(h)h.textContent=t==='login'?'Sign in':'Profile'}show(t==='login');const sc=$('#start');if(sc)sc.scrollTop=0};
+      pp.classList.toggle('inTab',t==='login');{const h=pp.querySelector('h1');if(h)h.textContent=t==='login'?'Sign in':'Profile'}show(t==='login');const sc=$('#stScroll')||$('#start');if(sc)sc.scrollTop=0};
     for(const b of tabs)b.onclick=()=>stTab(b.dataset.tab);
     // sub-categories, in a row under the tabs while that tab is open: Home (Play, How to play, Updates), Profile (View profile, Avatar,
     // Purchase money) and Settings (Customize settings, Report a bug, Dev mode)
@@ -7794,7 +7797,7 @@ function initPicEd(){const pal=$('#picPal');pal.innerHTML=PAL.map((c,i)=>`<b dat
          S.querySelector('h1').textContent=k==='bug'?'Report a bug':k==='dev'?'Dev mode':'Settings';
          for(const e of[bt&&bt.previousElementSibling,bt,bt&&bt.nextElementSibling,$('#bugMsg')])off(e,k!=='bug');off(bt&&bt.previousElementSibling,true);
          off(rows,k==='bug');for(const r of rows.children)off(r,(r===dev)!==(k==='dev'))}
-       for(const b of bar.children){const o=b.dataset.sub===k;b.classList.toggle('on',o);b.firstChild.src=subIco(b.dataset.sub,o)}const sc=$('#start');if(sc)sc.scrollTop=0};
+       for(const b of bar.children){const o=b.dataset.sub===k;b.classList.toggle('on',o);b.firstChild.src=subIco(b.dataset.sub,o)}const sc=$('#stScroll')||$('#start');if(sc)sc.scrollTop=0};
      const st0=window.stTab;
      window.stTab=t=>{if(t==='avatar'){cur.login='avatar';t='login'}const prev=snakeTab;tab=t;st0(t==='login'&&cur.login!=='view'?'avatar':t);for(const b of tabs)b.classList.toggle('on',b.dataset.tab===t);
        const L=SUBS[t]||[];$('#start').classList.toggle('hasSub',L.length>0);
@@ -11699,6 +11702,12 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
   z=Math.max(.4,Math.min(1,W/(2*l+tabs),(W-2*c)/(2*56+tabs)))}document.documentElement.style.setProperty('--barZ',z.toFixed(3))}
   addEventListener('resize',barFit);if(document.readyState==='loading')addEventListener('DOMContentLoaded',barFit);else barFit();setTimeout(barFit,500);setInterval(barFit,2000)})();
 
+// ---- the start screen's scrolling area: the pages move into it, everything fixed to the screen stays put
+(()=>{const S=document.getElementById('start');if(!S||document.getElementById('stScroll'))return;const W=document.createElement('div');W.id='stScroll';
+  const move=()=>{for(const c of[...S.children])if(c!==W&&c.classList.contains('kit')&&getComputedStyle(c).position!=='fixed')W.appendChild(c)};
+  const first=[...S.children].find(c=>c.classList.contains('kit'));S.insertBefore(W,first||null);move();
+  // pages added to the start screen later are moved in too
+  new MutationObserver(move).observe(S,{childList:true})})();
 // ---- the footer's height, for the start screen's scrolling area to stop at
 (()=>{const f=document.getElementById('stFoot');if(!f)return;const up=()=>document.documentElement.style.setProperty('--footH',(f.offsetHeight||0)+'px');up();
   if(window.ResizeObserver)new ResizeObserver(up).observe(f);addEventListener('resize',up);setTimeout(up,500)})();
