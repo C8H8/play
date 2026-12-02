@@ -695,7 +695,9 @@ body #coinBadge{display:none!important}
 #stTitle{position:fixed;inset:0;z-index:28;pointer-events:none;overflow:hidden}
 /* every sub-tab heading on the pages has the same space above and below it */
 #stScroll .stSecH{margin:32px 0!important;padding:0!important}
-#stTitle .stT{position:absolute;margin:0;padding:0;text-align:center;white-space:nowrap;visibility:hidden}
+#stTitle .stT{position:absolute;top:0;margin:0;padding:0;text-align:center;white-space:nowrap;will-change:transform,opacity;opacity:0}
+/* the scrolling area's position drives the titles (where the browser supports scroll-driven animations) */
+.stSDA #start{timeline-scope:--stsc}.stSDA #stScroll{scroll-timeline:--stsc block}
 </style></head><body>
 <script>
 // never zoom on phones, whatever is tapped. Browsers (iPhones especially) ignore user-scalable=no, so: a second tap within 350 ms is
@@ -11734,43 +11736,58 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
   {const pp=document.getElementById('profPanel'),av=document.getElementById('stAvatar');if(pp&&av&&av.parentElement===W)W.insertBefore(pp,av)}
   // pages added to the start screen later are moved in too
   new MutationObserver(move).observe(S,{childList:true});new MutationObserver(()=>{if(F&&W.lastElementChild!==F)W.appendChild(F)}).observe(W,{childList:true})})();
-// ---- the top bar's title, sticky: the tab's title (Play, Profile, Settings) sits at the bar's centre line. Scrolling down, each sub-tab
-// heading slides up past the bar's edge without being cut off (a copy of it is drawn over the bar, exactly where it is), settles on
-// the centre line and stays there; the next heading pushes it up and out (fading) and takes its place. Same size, colour and look as
-// on the page. The tabs' own big titles aren't on the pages
+// ---- the top bar's title, sticky: the tab's title (Play, Profile, Settings) sits on the bar's centre line. Scrolling down, each sub-tab
+// heading slides up past the bar's edge without being cut off, settles on the centre line and stays there; the next heading pushes it
+// up and out (fading) and takes its place. Same size, colour and look as on the page. What's drawn over the bar is a copy of the
+// heading; the moment the copy takes over, the heading on the page is hidden, so there's never two.
+// Smoothness: everything about a copy (where it is, how faded) is worked out ahead of time as a function of how far the page is
+// scrolled. Where the browser can tie animations to scrolling (scroll-driven animations), it's handed over as one, so the browser's
+// scrolling engine moves the titles in step with the page at full frame rate; elsewhere a light script reads only the scroll
+// position each frame and moves them (no layout work while scrolling)
 (()=>{const S=document.getElementById('start');if(!S)return;const E=document.createElement('div');E.id='stTitle';E.setAttribute('aria-hidden','true');S.appendChild(E);
+  const SDA=!!(window.CSS&&CSS.supports&&CSS.supports('animation-timeline','--stsc')&&CSS.supports('timeline-scope','--stsc'));
+  if(SDA)document.documentElement.classList.add('stSDA');
+  const st=document.createElement('style');document.head.appendChild(st);
   const TT={main:'#playH',login:'#profPanel>h1',set:'#stSet>h1'},TN={main:'Play'},CP=['fontFamily','fontSize','fontWeight','fontStyle','letterSpacing','lineHeight','color','textShadow','textTransform','fontVariant'];
-  const clones=new Map(),hid=new Set();let tabNow=null;
+  let M=null,sig='',tabNow=null;const clones=new Map(),reals=new Set();
   const cloneOf=(key,src,text)=>{let c=clones.get(key);if(!c){c=document.createElement('div');c.className='stT';const cs=getComputedStyle(src);for(const k of CP)c.style[k]=cs[k];
       c.textContent=text;E.appendChild(c);clones.set(key,c)}return c};
-  const hideAll=()=>{for(const c of clones.values())c.style.visibility='hidden'};
-  const place=(c,left,width,centre,op)=>{c.style.left=left+'px';c.style.width=width+'px';c.style.top=(centre-c.offsetHeight/2)+'px';c.style.opacity=op;c.style.visibility=op>0.01?'visible':'hidden'};
-  const up=()=>{const I=window.stMenuInfo&&window.stMenuInfo(),W=document.getElementById('stScroll');if(!I||!W)return;
-    if(I.tab!==tabNow){tabNow=I.tab;for(const c of clones.values())c.remove();clones.clear();for(const h of hid)h.style.visibility='';hid.clear()}
-    hideAll();const wr=W.getBoundingClientRect(),top=wr.top,barC=top-28,vw=document.documentElement.clientWidth;
-    // the tab's title, then each sub-tab heading on this page, top to bottom
-    const tb=document.querySelector('#stTabs [data-tab="'+I.tab+'"]'),ts=document.querySelector(TT[I.tab]);
-    const L=[];if(ts)L.push({key:'tab',src:ts,text:TN[I.tab]||(tb?tb.title:''),fixed:true});
-    for(const[k]of I.SUBS[I.tab]||[]){const h=I.anchor(I.tab,k);if(h&&!h.classList.contains('stSecH'))h.classList.add('stSecH');if(h&&h.offsetParent!==null)L.push({key:k,src:h,text:h.textContent.trim()})}
-    for(const it of L){if(it.fixed){it.c=cloneOf(it.key,it.src,it.text);it.left=0;it.width=vw;it.centre=null}else{const r=it.src.getBoundingClientRect();it.r=r;it.c=cloneOf(it.key,it.src,it.text);it.left=r.left;it.width=r.width;it.centre=(r.top+r.bottom)/2}}
-    // the settled one: the last heading whose centre has reached the bar's centre line (or the tab's title)
-    let d=0;for(let n=1;n<L.length;n++)if(L[n].centre<=barC)d=n;
-    const D=L[d],N=L[d+1];if(!D)return;const dh=D.c.offsetHeight||1;
-    // the next heading pushes the settled one up once it reaches it, fading it out
-    let dc=barC;if(N&&N.r.top-dh/2<barC)dc=N.r.top-dh/2;const op=Math.max(0,Math.min(1,1-(barC-dc)/dh));
-    place(D.c,D.left,D.width,dc,op);
-    // while a heading's copy is settled, the heading itself is hidden so no edge of it peeks out under the bar
-    for(const h of hid)h.style.visibility='';hid.clear();if(!D.fixed){D.src.style.visibility='hidden';hid.add(D.src)}
-    // the next heading, while it's crossing the bar's edge: drawn over the bar exactly where it is, so it isn't cut off
-    if(N&&N.r.top<top)place(N.c,N.left,N.width,N.centre,1)};
+  // where a copy is (its top on screen) and how visible it is, s pixels down the page. cen is the heading's centre in page
+  // coordinates, a: it starts crossing the bar's edge, b: its centre reaches the bar's centre line, p: the next heading starts
+  // pushing it up
+  const at=(it,s,T)=>{const barC=T-28;let c,o;if(s<it.a){c=T+it.cen-s;o=0}else if(s<it.b){c=T+it.cen-s;o=1}else if(s<it.p){c=barC;o=1}else{c=barC-(s-it.p);o=Math.max(0,1-(s-it.p)/it.h)}return[c-it.h/2,o]};
+  // measure the page (on a tab change, resize and every so often, never while scrolling) and set up the copies
+  const layout=()=>{const I=window.stMenuInfo&&window.stMenuInfo(),W=document.getElementById('stScroll');if(!I||!W)return;
+    if(I.tab!==tabNow){tabNow=I.tab;for(const c of clones.values())c.remove();clones.clear();for(const r of reals){r.style.opacity='';for(let m=0;m<20;m++)r.classList.remove('stHideR'+m)}reals.clear();sig=''}
+    const T=W.getBoundingClientRect().top,s0=W.scrollTop,max=Math.max(0,W.scrollHeight-W.clientHeight),vw=document.documentElement.clientWidth;
+    const tb=document.querySelector('#stTabs [data-tab="'+I.tab+'"]'),ts=document.querySelector(TT[I.tab]),L=[];
+    if(ts){const el=cloneOf('tab',ts,TN[I.tab]||(tb?tb.title:''));L.push({key:'tab',el,left:0,width:vw,h:el.offsetHeight||1,cen:0,a:-1e9,b:-1e9})}
+    for(const[k]of I.SUBS[I.tab]||[]){const h=I.anchor(I.tab,k);if(!h)continue;if(!h.classList.contains('stSecH'))h.classList.add('stSecH');if(h.offsetParent===null)continue;
+      const r=h.getBoundingClientRect(),top=r.top-T+s0,hh=r.height||1;L.push({key:k,src:h,el:cloneOf(k,h,h.textContent.trim()),left:r.left,width:r.width,h:hh,top,cen:top+hh/2,a:top,b:top+hh/2+28})}
+    L.forEach((it,n)=>{const N=L[n+1];it.p=N?N.top-it.h/2+28:1e9});
+    const g=L.map(it=>[it.key,Math.round(it.left),Math.round(it.width),Math.round(it.a),Math.round(it.p),Math.round(it.h)].join(':')).join('|')+'|'+Math.round(T)+'|'+Math.round(max);
+    M={L,T,max};for(const it of L){it.el.style.left=it.left+'px';it.el.style.width=it.width+'px'}
+    if(g===sig){if(!SDA||max<=0)paint();return}sig=g;
+    if(SDA&&max>0){let css='';
+      L.forEach((it,n)=>{const pts=new Set([0,max]);for(const v of[it.a-0.5,it.a,it.b,it.p,it.p+it.h])if(v>0&&v<max)pts.add(v);
+        const ks=[...pts].sort((x,y)=>x-y).map(v=>{const[y,o]=at(it,v,T);return`${(v/max*100).toFixed(4)}%{transform:translate3d(0,${y.toFixed(2)}px,0);opacity:${o.toFixed(3)}}`}).join('');
+        css+=`@keyframes stK${n}{${ks}}#stTitle .stT[data-n="${n}"]{animation:stK${n} linear both;animation-timeline:--stsc}`;
+        if(it.src&&it.a<max){const a0=Math.max(it.a,0);css+=`@keyframes stR${n}{0%{opacity:1}${(a0/max*100).toFixed(4)}%{opacity:1}${(Math.min(max,a0+0.5)/max*100).toFixed(4)}%{opacity:0}100%{opacity:0}}.stHideR${n}{animation:stR${n} linear both;animation-timeline:--stsc}`}});
+      st.textContent=css;
+      L.forEach((it,n)=>{it.el.dataset.n=n;it.el.style.transform='';it.el.style.opacity='';if(it.src){it.src.style.opacity='';for(let m=0;m<20;m++)it.src.classList.remove('stHideR'+m);if(it.a<max)it.src.classList.add('stHideR'+n);reals.add(it.src)}})}
+    else{st.textContent='';L.forEach(it=>{delete it.el.dataset.n;if(it.src){for(let m=0;m<20;m++)it.src.classList.remove('stHideR'+m);reals.add(it.src)}});paint()}};
+  // the light path: only the scroll position is read
+  const paint=()=>{if(!M)return;const W=document.getElementById('stScroll');if(!W)return;const s=W.scrollTop;
+    for(const it of M.L){const[y,o]=at(it,s,M.T);it.el.style.transform=`translate3d(0,${y.toFixed(2)}px,0)`;it.el.style.opacity=o;if(it.src)it.src.style.opacity=s>=it.a?'0':''}};
   /* room above the footer line so even the last sub-tab heading on a short page can scroll up to the bar's centre line */
   const fit=()=>{const I=window.stMenuInfo&&window.stMenuInfo(),W=document.getElementById('stScroll'),F=document.getElementById('stFoot');if(!I||!W||!F)return;
     let sp=document.getElementById('stSpace');if(!sp){sp=document.createElement('div');sp.id='stSpace';sp.style.flex='none';sp.style.width='1px'}if(sp.nextElementSibling!==F)F.before(sp);
     const cur=parseFloat(sp.style.height)||0,top=W.getBoundingClientRect().top;let need=0;
     for(const[k]of I.SUBS[I.tab]||[]){const h=I.anchor(I.tab,k);if(h&&h.offsetParent!==null){const r=h.getBoundingClientRect();need=Math.max(need,(r.top+r.bottom)/2-top+W.scrollTop+28+2)}}
     const max=W.scrollHeight-W.clientHeight-cur-(parseFloat(W.style.paddingBottom)||0),want=Math.max(0,Math.ceil(need-max));if(Math.abs(want-cur)>1)sp.style.height=want+'px'};
-  let q=0;const sch=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;fit();up()})};
-  const hook=()=>{const W=document.getElementById('stScroll');if(W&&!W._tl){W._tl=1;W.addEventListener('scroll',sch,{passive:true})}sch()};
+  let q=0;const sch=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;fit();layout()})};
+  const onScroll=()=>{if(!SDA||!M||M.max<=0)paint()};
+  const hook=()=>{const W=document.getElementById('stScroll');if(W&&!W._tl){W._tl=1;W.addEventListener('scroll',onScroll,{passive:true})}sch()};
   hook();setInterval(hook,400);addEventListener('resize',sch)})();
 // ---- the footer's height, for the start screen's scrolling area to stop at
 (()=>{const f=document.getElementById('stFoot');if(!f)return;const up=()=>document.documentElement.style.setProperty('--footH',(f.offsetHeight||0)+'px');up();
