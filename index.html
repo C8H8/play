@@ -654,7 +654,13 @@ body #stLogo{left:calc(56px + env(safe-area-inset-left))}
 #stTabs>button[data-tab="set"]{top:calc(56px / var(--barZ,1) + 100px + env(safe-area-inset-top))}
 /* the sub-tabs (play, how to play, updates ...) still hang just under the bar, where they were */
 #stTabs #stSub{margin-top:calc(28px * var(--barZ,1) + 26px)!important}
-@media (max-width:529px){#stTabs #stMenuBtn{top:calc((56px / var(--barZ,1) - 56px) / 2)}}
+/* the bar is scaled down to fit narrow screens; the menu button and its dropdown undo that scaling so they are always full size */
+@media (max-width:529px){#stTabs #stMenuBtn{zoom:calc(1 / var(--barZ,1));top:env(safe-area-inset-top)}
+  #stTabs>button[data-tab]{zoom:calc(1 / var(--barZ,1))}
+  #stTabs>button[data-tab="main"]{top:calc(56px + env(safe-area-inset-top))}
+  #stTabs>button[data-tab="login"]{top:calc(106px + env(safe-area-inset-top))}
+  #stTabs>button[data-tab="set"]{top:calc(156px + env(safe-area-inset-top))}
+  body #stLogo{left:calc(56px / var(--barZ,1) + env(safe-area-inset-left))}}
 </style></head><body>
 <script>
 // never zoom on phones, whatever is tapped. Browsers (iPhones especially) ignore user-scalable=no, so: a second tap within 350 ms is
