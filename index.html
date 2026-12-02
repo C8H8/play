@@ -675,7 +675,7 @@ body #stLogo{left:calc(56px + env(safe-area-inset-left))}
    which are fixed to the screen, are never inside a scrolling box that could clip them (iPhone Safari does). --footH is the
    footer's measured height */
 #start{overflow:hidden!important;padding:0!important}
-#stScroll{position:absolute;left:0;right:0;top:calc(56px + env(safe-area-inset-top));bottom:var(--footH,30px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;align-items:flex-start;justify-content:center;box-sizing:border-box;padding:10px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left))}
+#stScroll{position:absolute;left:0;right:0;top:calc(56px + env(safe-area-inset-top));bottom:var(--footH,30px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;box-sizing:border-box;padding:10px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left))}
 /* the footer's text has a dark pixel outline so it reads over anything behind it */
 #stFoot,#stFoot a{text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000,-1px -1px #000,1px -1px #000,-1px 1px #000,1px 1px #000}
 /* the top bar is see-through like the footer: its bottom edge line, the title and the buttons stay solid */
@@ -7779,6 +7779,7 @@ function initPicEd(){const pal=$('#picPal');pal.innerHTML=PAL.map((c,i)=>`<b dat
      if(ctl)ctl.before(hHow);if(ul)ul.before(hUp);
      const G={how:[hHow,ctl,last&&last!==ul&&last.classList.contains('note')?last:null],updates:[hUp,ul]};
      for(const c of[...M.children])if(!G.how.includes(c)&&!G.updates.includes(c))c.dataset.sub='play';for(const k in G)for(const c of G[k])if(c)c.dataset.sub=k;
+     for(const c of G.updates)if(c)M.appendChild(c); // (each tab shows all its sections, top to bottom in the sub-tabs' order)
      const SUBS={main:[['play','Play'],['how','How to play'],['updates','Updates']],login:[['view','View profile'],['avatar','Avatar'],['coins','Purchase money']],
        set:[['cust','Customize settings'],['bug','Report a bug'],['dev','Dev mode']]};
      const cur={main:'play',login:'view',set:'cust'};let tab='main';
@@ -7789,17 +7790,24 @@ function initPicEd(){const pal=$('#picPal');pal.innerHTML=PAL.map((c,i)=>`<b dat
        const u=cv.toDataURL();sIco.set(key,u);return u};
      const bar=document.createElement('div');bar.id='stSub';bar.setAttribute('role','tablist');$('#stTabs').appendChild(bar);
      const off=(e,o)=>{if(e)e.classList.toggle('subOff',o)};
+     const devH=document.createElement('h2');devH.textContent='Dev mode';devH.style.margin='28px 0 8px';
+     // where each section starts, for scrolling to it
+     const anchor=(t,k)=>{if(t==='main')return k==='how'?hHow:k==='updates'?hUp:null;
+       if(t==='login'){const A=$('#stAvatar'),pk=$('#payPacks');return k==='avatar'?A.firstElementChild:k==='coins'?(pk&&pk.previousElementSibling)||pk:null}
+       if(t==='set'){const bt=$('#bugTxt');return k==='bug'?bt&&bt.previousElementSibling:k==='dev'?devH:null}return null};
      const apply=()=>{const k=cur[tab];
-       if(tab==='main'){for(const c of M.children)if(c.dataset.sub)off(c,c.dataset.sub!==k);if(k==='updates'&&ul){ul.open=true;off(ul.querySelector('summary'),true)}if(k==='play')slotsFit()}
-       if(tab==='login'&&k!=='view'){const A=$('#stAvatar'),ch=[...A.children],pk=$('#payPacks'),pay=[pk,$('#payMsg'),pk&&pk.previousElementSibling];
-         ch[0].textContent=k==='coins'?'Purchase money':'Avatar';for(const c of ch.slice(1))off(c,pay.includes(c)?k!=='coins'||c===pay[2]:k!=='avatar')}
-       if(tab==='set'){const S=$('#stSet'),rows=$('#stSetRows'),bt=$('#bugTxt'),dev=[...rows.children].find(r=>/Developer mode/.test(r.textContent));
-         S.querySelector('h1').textContent=k==='bug'?'Report a bug':k==='dev'?'Dev mode':'Settings';
-         for(const e of[bt&&bt.previousElementSibling,bt,bt&&bt.nextElementSibling,$('#bugMsg')])off(e,k!=='bug');off(bt&&bt.previousElementSibling,true);
-         off(rows,k==='bug');for(const r of rows.children)off(r,(r===dev)!==(k==='dev'))}
-       for(const b of bar.children){const o=b.dataset.sub===k;b.classList.toggle('on',o);b.firstChild.src=subIco(b.dataset.sub,o)}const sc=$('#stScroll')||$('#start');if(sc)sc.scrollTop=0};
+       if(tab==='main'){for(const c of M.children)if(c.dataset.sub)off(c,false);if(ul){ul.open=true;off(ul.querySelector('summary'),true)}slotsFit()}
+       if(tab==='login'){const A=$('#stAvatar'),ch=[...A.children];ch[0].textContent='Avatar';for(const c of ch.slice(1))off(c,false);A.classList.remove('hidden');try{avRender()}catch(e){}}
+       if(tab==='set'){const S=$('#stSet'),rows=$('#stSetRows'),bt=$('#bugTxt'),bm=$('#bugMsg'),dev=[...rows.children].find(r=>/Developer mode/.test(r.textContent));
+         S.querySelector('h1').textContent='Settings';if(dev&&bm){bm.after(devH);devH.after(dev)}
+         for(const e of[bt&&bt.previousElementSibling,bt,bt&&bt.nextElementSibling,bm,rows,dev,devH])off(e,false);for(const r of rows.children)off(r,false)}
+       for(const b of bar.children){const o=b.dataset.sub===k;b.classList.toggle('on',o);b.firstChild.src=subIco(b.dataset.sub,o)}
+       const sc=$('#stScroll')||$('#start'),a=anchor(tab,k);if(sc){sc.style.paddingBottom='';sc.scrollTop=0;
+         // a section near the end of a short page gets just enough room under it to come up to the top
+         if(a)requestAnimationFrame(()=>{const want=Math.max(0,a.getBoundingClientRect().top-sc.getBoundingClientRect().top-8),max=sc.scrollHeight-sc.clientHeight;
+           if(want>max){const pb=parseFloat(getComputedStyle(sc).paddingBottom)||0;sc.style.paddingBottom=(pb+want-max)+'px'}sc.scrollTop=want})}};
      const st0=window.stTab;
-     window.stTab=t=>{if(t==='avatar'){cur.login='avatar';t='login'}const prev=snakeTab;tab=t;st0(t==='login'&&cur.login!=='view'?'avatar':t);for(const b of tabs)b.classList.toggle('on',b.dataset.tab===t);
+     window.stTab=t=>{if(t==='avatar'){cur.login='avatar';t='login'}const prev=snakeTab;tab=t;st0(t);for(const b of tabs)b.classList.toggle('on',b.dataset.tab===t);
        const L=SUBS[t]||[];$('#start').classList.toggle('hasSub',L.length>0);
        const draw=()=>{bar.innerHTML=L.map(([k,n])=>`<button type="button" role="tab" data-sub="${k}" title="${n}" aria-label="${n}"><img alt=""></button>`).join('');
          for(const b of bar.children)b.onclick=()=>{cur[t]=b.dataset.sub;window.stTab(t)};bar.style.pointerEvents='';apply()};
@@ -11706,6 +11714,7 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
 (()=>{const S=document.getElementById('start');if(!S||document.getElementById('stScroll'))return;const W=document.createElement('div');W.id='stScroll';
   const move=()=>{for(const c of[...S.children])if(c!==W&&c.classList.contains('kit')&&getComputedStyle(c).position!=='fixed')W.appendChild(c)};
   const first=[...S.children].find(c=>c.classList.contains('kit'));S.insertBefore(W,first||null);move();
+  {const pp=document.getElementById('profPanel'),av=document.getElementById('stAvatar');if(pp&&av&&av.parentElement===W)W.insertBefore(pp,av)}
   // pages added to the start screen later are moved in too
   new MutationObserver(move).observe(S,{childList:true})})();
 // ---- the footer's height, for the start screen's scrolling area to stop at
@@ -11724,7 +11733,7 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
   const set=o=>{if(o)build();P.classList.toggle('open',o);T.classList.toggle('mOpen',o);B.classList.toggle('on',o);B.setAttribute('aria-expanded',o?'true':'false')};
   B.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();set(!P.classList.contains('open'))});
   P.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-go]');if(!b)return;e.preventDefault();const t=b.dataset.go,k=b.dataset.k;
-    if(k&&window.stGo)window.stGo(t,k);else if(window.stTab)window.stTab(t);set(false)});
+    const I=window.stMenuInfo&&window.stMenuInfo(),k2=k||(I&&I.SUBS[t]&&I.SUBS[t][0]&&I.SUBS[t][0][0]);if(k2&&window.stGo)window.stGo(t,k2);else if(window.stTab)window.stTab(t);set(false)});
   document.addEventListener('pointerdown',e=>{if(!P.classList.contains('open'))return;const t=e.target;if(t.closest&&(t.closest('#stMenuBtn')||t.closest('#stMenu')))return;set(false)},true);
   addEventListener('keydown',e=>{if(e.key==='Escape'&&P.classList.contains('open'))set(false)})})();
 </script>
