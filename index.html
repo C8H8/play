@@ -640,12 +640,11 @@ body.npcv #coords{top:calc(60px + env(safe-area-inset-top))!important}body.npcv 
 #npcOrd>.dlgBar h2{margin:0;font-size:20px;color:var(--olive)}#npcOrdB{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}#npcOrdB button{min-height:48px;padding:6px 10px;text-align:left;line-height:1.2}
 #npcOrdB button.sw{grid-column:1/-1;background-color:#2a4a6a!important}
 
-/* ---- the tabs live in a menu: a three-line button at the far right of the top bar opens a dropdown with Home, Profile and Settings
+/* ---- the tabs live in a menu: a three-line button at the far left of the top bar opens a dropdown with Home, Profile and Settings
    (the tab buttons stay where they were in the page, so everything that looks for them still finds them; only their placement changes) */
-#stTabs #stMenuBtn{position:fixed!important;top:env(safe-area-inset-top);right:env(safe-area-inset-right);left:auto;z-index:29!important;width:56px!important;height:56px!important;margin:0!important;padding:0!important;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
-#stTabs #hideUi{right:calc(56px + env(safe-area-inset-right))!important}
-body #coinBadge{right:calc(112px + env(safe-area-inset-right))!important}
-#stTabs>button[data-tab]{display:none!important;position:fixed!important;right:env(safe-area-inset-right);left:auto;z-index:30;width:200px!important;height:52px!important;margin:0!important;padding:0 14px!important;justify-content:flex-start!important;gap:12px;box-sizing:border-box;box-shadow:4px 4px 0 rgba(0,0,0,.45)}
+#stTabs #stMenuBtn{position:fixed!important;top:env(safe-area-inset-top);left:env(safe-area-inset-left);right:auto;z-index:29!important;width:56px!important;height:56px!important;margin:0!important;padding:0!important;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+body #stLogo{left:calc(56px + env(safe-area-inset-left))}
+#stTabs>button[data-tab]{display:none!important;position:fixed!important;left:env(safe-area-inset-left);right:auto;z-index:30;width:200px!important;height:52px!important;margin:0!important;padding:0 14px!important;justify-content:flex-start!important;gap:12px;box-sizing:border-box;box-shadow:4px 4px 0 rgba(0,0,0,.45)}
 #stTabs.mOpen>button[data-tab]{display:flex!important}
 #stTabs>button[data-tab] img{width:28px!important;height:28px!important}
 #stTabs>button[data-tab]::after{content:attr(title);font:20px/1 DGPixel,'VT323',monospace;color:var(--dim)}
@@ -655,7 +654,7 @@ body #coinBadge{right:calc(112px + env(safe-area-inset-right))!important}
 #stTabs>button[data-tab="set"]{top:calc(56px / var(--barZ,1) + 100px + env(safe-area-inset-top))}
 /* the sub-tabs (play, how to play, updates ...) still hang just under the bar, where they were */
 #stTabs #stSub{margin-top:calc(28px * var(--barZ,1) + 26px)!important}
-@media (max-width:529px){body #coinBadge{right:calc(112px * var(--barZ,1) + env(safe-area-inset-right))!important}#stTabs #stMenuBtn{top:calc((56px / var(--barZ,1) - 56px) / 2)}}
+@media (max-width:529px){#stTabs #stMenuBtn{top:calc((56px / var(--barZ,1) - 56px) / 2)}}
 </style></head><body>
 <script>
 // never zoom on phones, whatever is tapped. Browsers (iPhones especially) ignore user-scalable=no, so: a second tap within 350 ms is
@@ -11673,9 +11672,9 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
 // how much the top bar's contents shrink on a narrow window: the centred tabs need the wider of the two sides on both sides
 (()=>{function barFit(){const W=innerWidth;let z=1;if(W<530){const L=document.getElementById('stLogo'),C=document.getElementById('coinBadge'),T=document.getElementById('stTabs');
   document.documentElement.style.setProperty('--barZ','1');const tabs=[...T.children].filter(b=>b.tagName==='BUTTON'&&b.id!=='hideUi'&&b.id!=='stMenuBtn').reduce((a,b)=>a+b.offsetWidth,0)+4*Math.max(0,T.querySelectorAll(':scope>button').length-2),
-  l=(L?L.offsetWidth:0)+4,c=(C?C.offsetWidth:0)+4;
+  l=(L?L.offsetWidth:0)+4+56,c=(C?C.offsetWidth:0)+4;
   // tabs (scaled) centred, the title (scaled) on the left, the coins (full size) + Hide UI (scaled) on the right
-  z=Math.max(.4,Math.min(1,W/(2*l+tabs),(W-2*c)/(2*112+tabs)))}document.documentElement.style.setProperty('--barZ',z.toFixed(3))}
+  z=Math.max(.4,Math.min(1,W/(2*l+tabs),(W-2*c)/(2*56+tabs)))}document.documentElement.style.setProperty('--barZ',z.toFixed(3))}
   addEventListener('resize',barFit);if(document.readyState==='loading')addEventListener('DOMContentLoaded',barFit);else barFit();setTimeout(barFit,500);setInterval(barFit,2000)})();
 
 // ---- the tab menu: the three-line button opens and closes it; picking a tab, tapping elsewhere or Escape closes it
