@@ -680,6 +680,12 @@ body #stLogo{left:calc(56px + env(safe-area-inset-left))}
 #stFoot,#stFoot a{text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000,-1px -1px #000,1px -1px #000,-1px 1px #000,1px 1px #000}
 /* the top bar is see-through like the footer: its bottom edge line, the title and the buttons stay solid */
 #start:not(.uiOff) #stTabs::before{background:transparent!important}
+/* no title in the top bar; the bar's buttons (menu, coins, Hide UI) are see-through with their edges kept, and their icons and the
+   coin count get the same dark pixel outline as the footer text so they show over anything */
+#stLogo{display:none!important}
+#stTabs #stMenuBtn,#stTabs #hideUi,body #coinBadge,#stTabs #stMenuBtn:hover,#stTabs #hideUi:hover,#stTabs #stMenuBtn.on,#stTabs #hideUi.on{background:transparent!important;box-shadow:none!important}
+#stTabs #stMenuBtn img,#stTabs #hideUi img,#coinBadge img{filter:drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000)}
+#coinBadge b{text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000,-1px -1px #000,1px -1px #000,-1px 1px #000,1px 1px #000}
 </style></head><body>
 <script>
 // never zoom on phones, whatever is tapped. Browsers (iPhones especially) ignore user-scalable=no, so: a second tap within 350 ms is
