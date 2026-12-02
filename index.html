@@ -693,6 +693,8 @@ body #coinBadge{display:none!important}
 /* the name of the tab you're on, in the middle of the top bar; the tabs' titles aren't repeated on their pages (sub-tab headings stay) */
 #stSet>h1,#profPanel.inTab>h1,#stMain>#playH{display:none!important}
 #stTitle{position:fixed;inset:0;z-index:28;pointer-events:none;overflow:hidden}
+/* every sub-tab heading on the pages has the same space above and below it */
+#stScroll .stSecH{margin:32px 0!important;padding:0!important}
 #stTitle .stT{position:absolute;margin:0;padding:0;text-align:center;white-space:nowrap;visibility:hidden}
 </style></head><body>
 <script>
@@ -7818,7 +7820,7 @@ function initPicEd(){const pal=$('#picPal');pal.innerHTML=PAL.map((c,i)=>`<b dat
        for(const b of bar.children){const o=b.dataset.sub===k;b.classList.toggle('on',o);b.firstChild.src=subIco(b.dataset.sub,o)}
        const sc=$('#stScroll')||$('#start'),a=anchor(tab,k);if(sc){sc.style.paddingBottom='';sc.scrollTop=0;
          // a section near the end of a short page gets just enough room under it to come up to the top
-         if(a)requestAnimationFrame(()=>{const want=Math.max(0,a.getBoundingClientRect().top-sc.getBoundingClientRect().top-8),max=sc.scrollHeight-sc.clientHeight;
+         if(a)requestAnimationFrame(()=>{const ar=a.getBoundingClientRect(),want=Math.max(0,Math.ceil((ar.top+ar.bottom)/2-sc.getBoundingClientRect().top+28+1)),max=sc.scrollHeight-sc.clientHeight; /* (the heading's centre on the top bar's centre line, where it settles) */
            if(want>max){const pb=parseFloat(getComputedStyle(sc).paddingBottom)||0;sc.style.paddingBottom=(pb+want-max)+'px'}sc.scrollTop=want})}};
      const st0=window.stTab;
      window.stTab=t=>{if(t==='avatar'){cur.login='avatar';t='login'}const prev=snakeTab;tab=t;st0(t);for(const b of tabs)b.classList.toggle('on',b.dataset.tab===t);
@@ -11749,7 +11751,7 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
     // the tab's title, then each sub-tab heading on this page, top to bottom
     const tb=document.querySelector('#stTabs [data-tab="'+I.tab+'"]'),ts=document.querySelector(TT[I.tab]);
     const L=[];if(ts)L.push({key:'tab',src:ts,text:TN[I.tab]||(tb?tb.title:''),fixed:true});
-    for(const[k]of I.SUBS[I.tab]||[]){const h=I.anchor(I.tab,k);if(h&&h.offsetParent!==null)L.push({key:k,src:h,text:h.textContent.trim()})}
+    for(const[k]of I.SUBS[I.tab]||[]){const h=I.anchor(I.tab,k);if(h&&!h.classList.contains('stSecH'))h.classList.add('stSecH');if(h&&h.offsetParent!==null)L.push({key:k,src:h,text:h.textContent.trim()})}
     for(const it of L){if(it.fixed){it.c=cloneOf(it.key,it.src,it.text);it.left=0;it.width=vw;it.centre=null}else{const r=it.src.getBoundingClientRect();it.r=r;it.c=cloneOf(it.key,it.src,it.text);it.left=r.left;it.width=r.width;it.centre=(r.top+r.bottom)/2}}
     // the settled one: the last heading whose centre has reached the bar's centre line (or the tab's title)
     let d=0;for(let n=1;n<L.length;n++)if(L[n].centre<=barC)d=n;
