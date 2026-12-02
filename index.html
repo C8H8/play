@@ -538,9 +538,9 @@ body:not(.touch) .stats .arm,body:not(.touch) .stats .cond{grid-column:1/-1;text
 .dlgBar>h1,.dlgBar>h2,.dlgBar>h3{grid-column:2;margin:0!important;padding:0!important;text-align:center!important;font-size:24px!important;line-height:1.2!important;overflow-wrap:anywhere}
 .dlgBar>.dlgX{grid-column:3;position:static!important;margin:0!important;top:auto!important;right:auto!important}
 /* the little bar along the bottom of the start screen: copyright, Terms, Privacy, Report a bug, version */
-#stFoot{position:fixed;left:0;right:0;bottom:0;z-index:27;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 14px;padding:5px 10px calc(5px + env(safe-area-inset-bottom));background:#2b2720;box-shadow:0 -2px 0 var(--btn-edge);font:13px/1.3 DGPixel,'Pixelify Sans',monospace;color:var(--dim)}
+#stFoot{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom);z-index:27;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:0 14px;padding:1px 10px;background:#2b2720;box-shadow:0 -2px 0 var(--btn-edge);font:13px/1.3 DGPixel,'Pixelify Sans',monospace;color:var(--dim)}
 #stFoot a{color:var(--dim);text-decoration:none}#stFoot a:hover{color:var(--lit);text-decoration:underline}#start.uiOff #stFoot{display:none}
-#start{padding-bottom:44px!important}
+#start{padding-bottom:calc(24px + env(safe-area-inset-bottom))!important}
 .lgBody{font-size:15px;line-height:21px;color:var(--ink)}.lgBody h4{margin:14px 0 4px;color:var(--lit);font-weight:normal}.lgBody p{margin:0 0 8px}
 /* the world list: a frame three worlds tall that scrolls, with a tab of buttons (New world, Load a save) hanging off its left side */
 #wFrame{display:flex;align-items:center;margin:12px 0 0} /* (the side buttons sit halfway down the frame) */
@@ -639,6 +639,23 @@ body.npcv #coords{top:calc(60px + env(safe-area-inset-top))!important}body.npcv 
 #npcOrd{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:62;width:min(560px,94vw);max-height:80vh;overflow:auto;background:var(--panel);--kp:16px;padding:var(--kp);box-shadow:0 0 0 2px #000,8px 8px 0 rgba(0,0,0,.5)}
 #npcOrd>.dlgBar h2{margin:0;font-size:20px;color:var(--olive)}#npcOrdB{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}#npcOrdB button{min-height:48px;padding:6px 10px;text-align:left;line-height:1.2}
 #npcOrdB button.sw{grid-column:1/-1;background-color:#2a4a6a!important}
+
+/* ---- the tabs live in a menu: a three-line button at the far right of the top bar opens a dropdown with Home, Profile and Settings
+   (the tab buttons stay where they were in the page, so everything that looks for them still finds them; only their placement changes) */
+#stTabs #stMenuBtn{position:fixed!important;top:env(safe-area-inset-top);right:env(safe-area-inset-right);left:auto;z-index:29!important;width:56px!important;height:56px!important;margin:0!important;padding:0!important;display:flex;align-items:center;justify-content:center;box-sizing:border-box}
+#stTabs #hideUi{right:calc(56px + env(safe-area-inset-right))!important}
+body #coinBadge{right:calc(112px + env(safe-area-inset-right))!important}
+#stTabs>button[data-tab]{display:none!important;position:fixed!important;right:env(safe-area-inset-right);left:auto;z-index:30;width:200px!important;height:52px!important;margin:0!important;padding:0 14px!important;justify-content:flex-start!important;gap:12px;box-sizing:border-box;box-shadow:4px 4px 0 rgba(0,0,0,.45)}
+#stTabs.mOpen>button[data-tab]{display:flex!important}
+#stTabs>button[data-tab] img{width:28px!important;height:28px!important}
+#stTabs>button[data-tab]::after{content:attr(title);font:20px/1 DGPixel,'VT323',monospace;color:var(--dim)}
+#stTabs>button[data-tab].on::after{color:var(--ink)}
+#stTabs>button[data-tab="main"]{top:calc(56px / var(--barZ,1) + env(safe-area-inset-top))}
+#stTabs>button[data-tab="login"]{top:calc(56px / var(--barZ,1) + 50px + env(safe-area-inset-top))}
+#stTabs>button[data-tab="set"]{top:calc(56px / var(--barZ,1) + 100px + env(safe-area-inset-top))}
+/* the sub-tabs (play, how to play, updates ...) still hang just under the bar, where they were */
+#stTabs #stSub{margin-top:calc(28px * var(--barZ,1) + 26px)!important}
+@media (max-width:529px){body #coinBadge{right:calc(112px * var(--barZ,1) + env(safe-area-inset-right))!important}#stTabs #stMenuBtn{top:calc((56px / var(--barZ,1) - 56px) / 2)}}
 </style></head><body>
 <script>
 // never zoom on phones, whatever is tapped. Browsers (iPhones especially) ignore user-scalable=no, so: a second tap within 350 ms is
@@ -682,9 +699,9 @@ body.npcv #coords{top:calc(60px + env(safe-area-inset-top))!important}body.npcv 
     <h3 style="margin:10px 0 4px">Players online now</h3><div id="lobbyL" class="note">—</div>
 </div>
 <div id="coinBadge" title="Coins" aria-label="Coins"><img id="coinIco" alt=""><b id="coinN">0</b></div>
-<div id="stFoot"><span><b style="font:bold 13px system-ui,sans-serif">©</b> 2026 Dead Ground</span><a href="#" data-legal="terms">Terms</a><a href="#" data-legal="privacy">Privacy</a><a href="#" id="footBug">Report a bug</a><span id="footVer"></span></div>
+<div id="stFoot"><span><b style="font:bold 13px/1 system-ui,sans-serif">©</b> 2026 Dead Ground</span><a href="#" data-legal="terms">Terms</a><a href="#" data-legal="privacy">Privacy</a><a href="#" id="footBug">Report a bug</a><span id="footVer"></span></div>
 <div id="stLogo">Dead Ground</div>
-<div id="stTabs" role="tablist"><button id="hideUi" type="button" title="Hide UI" aria-label="Hide UI" aria-pressed="false"><img alt=""></button><button type="button" role="tab" data-tab="main" class="on" title="Home" aria-label="Home"><img alt=""></button><button type="button" role="tab" data-tab="login" title="Profile" aria-label="Profile"><img alt=""></button><button type="button" role="tab" data-tab="set" title="Settings" aria-label="Settings"><img alt=""></button></div>
+<div id="stTabs" role="tablist"><button id="hideUi" type="button" title="Hide UI" aria-label="Hide UI" aria-pressed="false"><img alt=""></button><button type="button" role="tab" data-tab="main" class="on" title="Home" aria-label="Home"><img alt=""></button><button type="button" role="tab" data-tab="login" title="Profile" aria-label="Profile"><img alt=""></button><button type="button" role="tab" data-tab="set" title="Settings" aria-label="Settings"><img alt=""></button><button id="stMenuBtn" type="button" title="Menu" aria-label="Menu" aria-expanded="false" aria-haspopup="true"><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2012%2012%27%20shape-rendering%3D%27crispEdges%27%20fill%3D%27%23ebe6d8%27%3E%3Crect%20x%3D%271%27%20y%3D%272%27%20width%3D%2710%27%20height%3D%272%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%275%27%20width%3D%2710%27%20height%3D%272%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%278%27%20width%3D%2710%27%20height%3D%272%27%2F%3E%3C%2Fsvg%3E"></button></div>
 <div class="kit hidden" id="stSet"><h1>Settings</h1><div id="stSetRows" style="display:flex;flex-direction:column;gap:12px"></div>
   <h2 style="margin:28px 0 8px">Report a bug</h2><textarea id="bugTxt" rows="4" placeholder="What happened, and what were you doing when it did?" style="width:100%;box-sizing:border-box"></textarea>
   <div class="row" style="margin-top:8px"><button class="go" id="bugGo" type="button">Open a bug report</button></div><p id="bugMsg" class="note" style="margin:6px 0 0"></p></div>
@@ -11655,10 +11672,18 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
 <script>
 // how much the top bar's contents shrink on a narrow window: the centred tabs need the wider of the two sides on both sides
 (()=>{function barFit(){const W=innerWidth;let z=1;if(W<530){const L=document.getElementById('stLogo'),C=document.getElementById('coinBadge'),T=document.getElementById('stTabs');
-  document.documentElement.style.setProperty('--barZ','1');const tabs=[...T.children].filter(b=>b.tagName==='BUTTON'&&b.id!=='hideUi').reduce((a,b)=>a+b.offsetWidth,0)+4*Math.max(0,T.querySelectorAll(':scope>button').length-2),
+  document.documentElement.style.setProperty('--barZ','1');const tabs=[...T.children].filter(b=>b.tagName==='BUTTON'&&b.id!=='hideUi'&&b.id!=='stMenuBtn').reduce((a,b)=>a+b.offsetWidth,0)+4*Math.max(0,T.querySelectorAll(':scope>button').length-2),
   l=(L?L.offsetWidth:0)+4,c=(C?C.offsetWidth:0)+4;
   // tabs (scaled) centred, the title (scaled) on the left, the coins (full size) + Hide UI (scaled) on the right
-  z=Math.max(.4,Math.min(1,W/(2*l+tabs),(W-2*c)/(2*56+tabs)))}document.documentElement.style.setProperty('--barZ',z.toFixed(3))}
+  z=Math.max(.4,Math.min(1,W/(2*l+tabs),(W-2*c)/(2*112+tabs)))}document.documentElement.style.setProperty('--barZ',z.toFixed(3))}
   addEventListener('resize',barFit);if(document.readyState==='loading')addEventListener('DOMContentLoaded',barFit);else barFit();setTimeout(barFit,500);setInterval(barFit,2000)})();
+
+// ---- the tab menu: the three-line button opens and closes it; picking a tab, tapping elsewhere or Escape closes it
+(()=>{const T=document.getElementById('stTabs'),B=document.getElementById('stMenuBtn');if(!T||!B)return;
+  const set=o=>{T.classList.toggle('mOpen',o);B.classList.toggle('on',o);B.setAttribute('aria-expanded',o?'true':'false')};
+  B.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();set(!T.classList.contains('mOpen'))});
+  T.addEventListener('click',e=>{if(e.target.closest&&e.target.closest('[data-tab]'))setTimeout(()=>set(false),0)});
+  document.addEventListener('pointerdown',e=>{if(!T.classList.contains('mOpen'))return;const t=e.target;if(t.closest&&(t.closest('#stMenuBtn')||t.closest('#stTabs>[data-tab]')))return;set(false)},true);
+  addEventListener('keydown',e=>{if(e.key==='Escape'&&T.classList.contains('mOpen'))set(false)})})();
 </script>
 </body></html>
