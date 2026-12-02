@@ -692,9 +692,8 @@ body #stLogo{left:calc(56px + env(safe-area-inset-left))}
 body #coinBadge{display:none!important}
 /* the name of the tab you're on, in the middle of the top bar; the tabs' titles aren't repeated on their pages (sub-tab headings stay) */
 #stSet>h1,#profPanel.inTab>h1,#stMain>#playH{display:none!important}
-#stTitle{position:fixed;top:env(safe-area-inset-top);left:calc(64px + env(safe-area-inset-left));right:calc(64px + env(safe-area-inset-right));z-index:27;height:56px;display:flex;align-items:center;justify-content:center;pointer-events:none;
-  /* styled exactly like the old "Dead Ground" title that sat in the bar */
-  font:24px/56px DGPixel,'VT323',monospace;color:var(--rust);text-shadow:2px 2px 0 #3a0d07;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stTitle{position:fixed;inset:0;z-index:28;pointer-events:none;overflow:hidden}
+#stTitle .stT{position:absolute;margin:0;padding:0;text-align:center;white-space:nowrap;visibility:hidden}
 </style></head><body>
 <script>
 // never zoom on phones, whatever is tapped. Browsers (iPhones especially) ignore user-scalable=no, so: a second tap within 350 ms is
@@ -11733,20 +11732,40 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
   {const pp=document.getElementById('profPanel'),av=document.getElementById('stAvatar');if(pp&&av&&av.parentElement===W)W.insertBefore(pp,av)}
   // pages added to the start screen later are moved in too
   new MutationObserver(move).observe(S,{childList:true});new MutationObserver(()=>{if(F&&W.lastElementChild!==F)W.appendChild(F)}).observe(W,{childList:true})})();
-// ---- the top bar's title: the tab you're on (Play, Profile, Settings), or the sub-tab heading you've scrolled past; the tabs' own
-// big titles aren't on the pages
-(()=>{const S=document.getElementById('start');if(!S)return;const E=document.createElement('div');E.id='stTitle';E.setAttribute('aria-live','polite');S.appendChild(E);
-  const name=(k,n)=>{if(k!=='coins')return n;const c=document.getElementById('coinN');return((c&&c.textContent.trim())||'0')+' coins'};
-  const up=()=>{const I=window.stMenuInfo&&window.stMenuInfo();if(!I)return;const tb=document.querySelector('#stTabs [data-tab="'+I.tab+'"]');
-    let t=I.tab==='main'?'Play':tb?tb.title:''; /* (Home's page is the Play page: its title shows here, not on the page) */
-    /* once a sub-tab's heading has scrolled completely under the top bar, the bar shows that heading instead (the last one passed) */
-    const W=document.getElementById('stScroll');if(W){const top=W.getBoundingClientRect().top;for(const[k]of I.SUBS[I.tab]||[]){const h=I.anchor(I.tab,k);if(h&&h.offsetParent!==null&&h.getBoundingClientRect().bottom<=top)t=h.textContent.trim()}}
-    if(E.textContent!==t)E.textContent=t};
-  /* room above the footer line so even the last sub-tab heading on a short page can scroll all the way under the bar */
+// ---- the top bar's title, sticky: the tab's title (Play, Profile, Settings) sits at the bar's centre line. Scrolling down, each sub-tab
+// heading slides up past the bar's edge without being cut off (a copy of it is drawn over the bar, exactly where it is), settles on
+// the centre line and stays there; the next heading pushes it up and out (fading) and takes its place. Same size, colour and look as
+// on the page. The tabs' own big titles aren't on the pages
+(()=>{const S=document.getElementById('start');if(!S)return;const E=document.createElement('div');E.id='stTitle';E.setAttribute('aria-hidden','true');S.appendChild(E);
+  const TT={main:'#playH',login:'#profPanel>h1',set:'#stSet>h1'},TN={main:'Play'},CP=['fontFamily','fontSize','fontWeight','fontStyle','letterSpacing','lineHeight','color','textShadow','textTransform','fontVariant'];
+  const clones=new Map(),hid=new Set();let tabNow=null;
+  const cloneOf=(key,src,text)=>{let c=clones.get(key);if(!c){c=document.createElement('div');c.className='stT';const cs=getComputedStyle(src);for(const k of CP)c.style[k]=cs[k];
+      c.textContent=text;E.appendChild(c);clones.set(key,c)}return c};
+  const hideAll=()=>{for(const c of clones.values())c.style.visibility='hidden'};
+  const place=(c,left,width,centre,op)=>{c.style.left=left+'px';c.style.width=width+'px';c.style.top=(centre-c.offsetHeight/2)+'px';c.style.opacity=op;c.style.visibility=op>0.01?'visible':'hidden'};
+  const up=()=>{const I=window.stMenuInfo&&window.stMenuInfo(),W=document.getElementById('stScroll');if(!I||!W)return;
+    if(I.tab!==tabNow){tabNow=I.tab;for(const c of clones.values())c.remove();clones.clear();for(const h of hid)h.style.visibility='';hid.clear()}
+    hideAll();const wr=W.getBoundingClientRect(),top=wr.top,barC=top-28,vw=document.documentElement.clientWidth;
+    // the tab's title, then each sub-tab heading on this page, top to bottom
+    const tb=document.querySelector('#stTabs [data-tab="'+I.tab+'"]'),ts=document.querySelector(TT[I.tab]);
+    const L=[];if(ts)L.push({key:'tab',src:ts,text:TN[I.tab]||(tb?tb.title:''),fixed:true});
+    for(const[k]of I.SUBS[I.tab]||[]){const h=I.anchor(I.tab,k);if(h&&h.offsetParent!==null)L.push({key:k,src:h,text:h.textContent.trim()})}
+    for(const it of L){if(it.fixed){it.c=cloneOf(it.key,it.src,it.text);it.left=0;it.width=vw;it.centre=null}else{const r=it.src.getBoundingClientRect();it.r=r;it.c=cloneOf(it.key,it.src,it.text);it.left=r.left;it.width=r.width;it.centre=(r.top+r.bottom)/2}}
+    // the settled one: the last heading whose centre has reached the bar's centre line (or the tab's title)
+    let d=0;for(let n=1;n<L.length;n++)if(L[n].centre<=barC)d=n;
+    const D=L[d],N=L[d+1];if(!D)return;const dh=D.c.offsetHeight||1;
+    // the next heading pushes the settled one up once it reaches it, fading it out
+    let dc=barC;if(N&&N.r.top-dh/2<barC)dc=N.r.top-dh/2;const op=Math.max(0,Math.min(1,1-(barC-dc)/dh));
+    place(D.c,D.left,D.width,dc,op);
+    // while a heading's copy is settled, the heading itself is hidden so no edge of it peeks out under the bar
+    for(const h of hid)h.style.visibility='';hid.clear();if(!D.fixed){D.src.style.visibility='hidden';hid.add(D.src)}
+    // the next heading, while it's crossing the bar's edge: drawn over the bar exactly where it is, so it isn't cut off
+    if(N&&N.r.top<top)place(N.c,N.left,N.width,N.centre,1)};
+  /* room above the footer line so even the last sub-tab heading on a short page can scroll up to the bar's centre line */
   const fit=()=>{const I=window.stMenuInfo&&window.stMenuInfo(),W=document.getElementById('stScroll'),F=document.getElementById('stFoot');if(!I||!W||!F)return;
     let sp=document.getElementById('stSpace');if(!sp){sp=document.createElement('div');sp.id='stSpace';sp.style.flex='none';sp.style.width='1px'}if(sp.nextElementSibling!==F)F.before(sp);
     const cur=parseFloat(sp.style.height)||0,top=W.getBoundingClientRect().top;let need=0;
-    for(const[k]of I.SUBS[I.tab]||[]){const h=I.anchor(I.tab,k);if(h&&h.offsetParent!==null)need=Math.max(need,h.getBoundingClientRect().bottom-top+W.scrollTop+2)}
+    for(const[k]of I.SUBS[I.tab]||[]){const h=I.anchor(I.tab,k);if(h&&h.offsetParent!==null){const r=h.getBoundingClientRect();need=Math.max(need,(r.top+r.bottom)/2-top+W.scrollTop+28+2)}}
     const max=W.scrollHeight-W.clientHeight-cur-(parseFloat(W.style.paddingBottom)||0),want=Math.max(0,Math.ceil(need-max));if(Math.abs(want-cur)>1)sp.style.height=want+'px'};
   let q=0;const sch=()=>{if(!q)q=requestAnimationFrame(()=>{q=0;fit();up()})};
   const hook=()=>{const W=document.getElementById('stScroll');if(W&&!W._tl){W._tl=1;W.addEventListener('scroll',sch,{passive:true})}sch()};
