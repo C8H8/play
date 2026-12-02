@@ -675,7 +675,9 @@ body #stLogo{left:calc(56px + env(safe-area-inset-left))}
    which are fixed to the screen, are never inside a scrolling box that could clip them (iPhone Safari does). --footH is the
    footer's measured height */
 #start{overflow:hidden!important;padding:0!important}
-#stScroll{position:absolute;left:0;right:0;top:calc(56px + env(safe-area-inset-top));bottom:var(--footH,30px);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;box-sizing:border-box;padding:10px max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left))}
+#stScroll{position:absolute;left:0;right:0;top:calc(56px + env(safe-area-inset-top));bottom:0;overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;box-sizing:border-box;padding:10px max(12px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(12px,env(safe-area-inset-left))}
+/* no bottom bar: the copyright, Terms, Privacy, Report a bug and version line sits at the very bottom of every tab's page */
+#stScroll>#stFoot{position:static!important;flex:none;width:100%;margin-top:auto;padding:24px 10px 10px!important;background:transparent!important;box-shadow:none!important}
 /* the footer's text has a dark pixel outline so it reads over anything behind it */
 #stFoot,#stFoot a{text-shadow:-1px 0 #000,1px 0 #000,0 -1px #000,0 1px #000,-1px -1px #000,1px -1px #000,-1px 1px #000,1px 1px #000}
 /* the top bar is see-through like the footer: its bottom edge line, the title and the buttons stay solid */
@@ -11718,11 +11720,12 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
 
 // ---- the start screen's scrolling area: the pages move into it, everything fixed to the screen stays put
 (()=>{const S=document.getElementById('start');if(!S||document.getElementById('stScroll'))return;const W=document.createElement('div');W.id='stScroll';
-  const move=()=>{for(const c of[...S.children])if(c!==W&&c.classList.contains('kit')&&getComputedStyle(c).position!=='fixed')W.appendChild(c)};
+  const F=document.getElementById('stFoot');
+  const move=()=>{for(const c of[...S.children])if(c!==W&&c.classList.contains('kit')&&getComputedStyle(c).position!=='fixed')W.appendChild(c);if(F&&W.lastElementChild!==F)W.appendChild(F)};
   const first=[...S.children].find(c=>c.classList.contains('kit'));S.insertBefore(W,first||null);move();
   {const pp=document.getElementById('profPanel'),av=document.getElementById('stAvatar');if(pp&&av&&av.parentElement===W)W.insertBefore(pp,av)}
   // pages added to the start screen later are moved in too
-  new MutationObserver(move).observe(S,{childList:true})})();
+  new MutationObserver(move).observe(S,{childList:true});new MutationObserver(()=>{if(F&&W.lastElementChild!==F)W.appendChild(F)}).observe(W,{childList:true})})();
 // ---- the footer's height, for the start screen's scrolling area to stop at
 (()=>{const f=document.getElementById('stFoot');if(!f)return;const up=()=>document.documentElement.style.setProperty('--footH',(f.offsetHeight||0)+'px');up();
   if(window.ResizeObserver)new ResizeObserver(up).observe(f);addEventListener('resize',up);setTimeout(up,500)})();
