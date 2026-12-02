@@ -11736,7 +11736,7 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
   {const pp=document.getElementById('profPanel'),av=document.getElementById('stAvatar');if(pp&&av&&av.parentElement===W)W.insertBefore(pp,av)}
   // pages added to the start screen later are moved in too
   new MutationObserver(move).observe(S,{childList:true});new MutationObserver(()=>{if(F&&W.lastElementChild!==F)W.appendChild(F)}).observe(W,{childList:true})})();
-// ---- the top bar's title, sticky: the tab's title (Play, Profile, Settings) sits on the bar's centre line. Scrolling down, each sub-tab
+// ---- the top bar's title, sticky: the tab's title (Home, Profile, Settings) sits on the bar's centre line. Scrolling down, each sub-tab
 // heading slides up past the bar's edge without being cut off, settles on the centre line and stays there; the next heading pushes it
 // up and out (fading) and takes its place. Same size, colour and look as on the page. What's drawn over the bar is a copy of the
 // heading; the moment the copy takes over, the heading on the page is hidden, so there's never two.
@@ -11748,7 +11748,7 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
   const SDA=!!(window.CSS&&CSS.supports&&CSS.supports('animation-timeline','--stsc')&&CSS.supports('timeline-scope','--stsc'));
   if(SDA)document.documentElement.classList.add('stSDA');
   const st=document.createElement('style');document.head.appendChild(st);
-  const TT={main:'#playH',login:'#profPanel>h1',set:'#stSet>h1'},TN={main:'Play'},CP=['fontFamily','fontSize','fontWeight','fontStyle','letterSpacing','lineHeight','color','textShadow','textTransform','fontVariant'];
+  const TT={main:'#playH',login:'#profPanel>h1',set:'#stSet>h1'},TN={},CP=['fontFamily','fontSize','fontWeight','fontStyle','letterSpacing','lineHeight','color','textShadow','textTransform','fontVariant'];
   let M=null,sig='',tabNow=null;const clones=new Map(),reals=new Set();
   const cloneOf=(key,src,text)=>{let c=clones.get(key);if(!c){c=document.createElement('div');c.className='stT';const cs=getComputedStyle(src);for(const k of CP)c.style[k]=cs[k];
       c.textContent=text;E.appendChild(c);clones.set(key,c)}return c};
