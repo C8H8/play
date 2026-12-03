@@ -1205,21 +1205,29 @@ function reg(rx,rz){const k=rkey(rx,rz);let R=regions.get(k);if(!R){R={rx,rz,key
 const regAt=(x,z)=>reg(Math.floor(x/RS),Math.floor(z/RS));
 function recEdit(x,y,z,v){const rx=Math.floor(x/RS),rz=Math.floor(z/RS),Rr=reg(rx,rz);Rr.vdirty=true;Rr.edits.set((y*RS+(z-rz*RS))*RS+(x-rx*RS),v)}
 // towns: a big one at the origin, about 3 in 4 regions elsewhere get a small town (sometimes two)
-function planRegion(rx,rz){const k=rkey(rx,rz);let L=planCache.get(k);if(L)return L;L=[];const r=mulberry(rhash(rx,rz,1)),X0=rx*RS,Z0=rz*RS;
+// big cities and airports nearly fill their region, so in spaced-out worlds two of them never sit in neighbouring regions: where they
+// would, the one that ranks lower (the home town at the origin ranks highest) becomes an ordinary town instead
+const bigU=u=>u<.1||(u>=.3&&u<.38);
+function bigRank(rx,rz){if(rx===0&&rz===0)return Infinity;if(WORLD.race)return -1;return bigU(mulberry(rhash(rx,rz,1))())?(rhash(rx,rz,2)>>>0):-1}
+function bigOutranked(rx,rz){const me=bigRank(rx,rz);for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++)if((dx||dz)&&bigRank(rx+dx,rz+dz)>me)return true;return false}
+function planRegion(rx,rz){const k=rkey(rx,rz),SP=WORLD.sp?1:0,ck=k+'#'+SP;let L=planCache.get(ck);if(L)return L;L=[];const r=mulberry(rhash(rx,rz,1)),X0=rx*RS,Z0=rz*RS;
+  // spacing: how far in from the region's edge a town may sit (so neighbouring regions' towns keep twice that apart) and how much room
+  // towns in the same region leave each other. Spaced-out worlds (WORLD.sp) use more of both
+  const EM=SP?24:8,GH=SP?48:30,GT=SP?40:24;
   const mk=(x0,z0,n)=>L.push({x0,z0,n,x1:x0+TSZ(n)-1,z1:z0+TSZ(n)-1,rk:k});
   if(rx===0&&rz===0)mk(X0+MAIN,Z0+MAIN,4);
   else if(WORLD.race){/* racing: the home town and the open country round the highway */}
-  else{const u=r();
+  else{let u=r();if(SP&&bigU(u)&&bigOutranked(rx,rz))u=.5;
   // a big city: a full 4x4 grid with tall buildings, a mall and a lot more traffic
   if(u<.1){mk(X0+MAIN,Z0+MAIN,4);const T=L[L.length-1];T.city=1;T.mg=new Set();for(let j=0;j<4;j++){const k=1+Math.floor(r()*3);if(r()<.55)T.mg.add(k+','+j)}}
   // hamlets: a single block, a house or a gas station at a crossroads in the middle of nowhere
-  else if(u<.3){const S=TSZ(1);for(let t=0,c=0;t<10&&c<(r()<.4?2:1);t++){const x=X0+8+Math.floor(r()*(RS-16-S)),z=Z0+8+Math.floor(r()*(RS-16-S));if(!L.some(o=>x<o.x1+30&&x+S>o.x0-30&&z<o.z1+30&&z+S>o.z0-30)){mk(x,z,1);c++}}}
+  else if(u<.3){const S=TSZ(1);for(let t=0,c=0;t<10&&c<(r()<.4?2:1);t++){const x=X0+EM+Math.floor(r()*(RS-2*EM-S)),z=Z0+EM+Math.floor(r()*(RS-2*EM-S));if(!L.some(o=>x<o.x1+GH&&x+S>o.x0-GH&&z<o.z1+GH&&z+S>o.z0-GH)){mk(x,z,1);c++}}}
   // airports: a runway, a terminal, a control tower and a hangar out on the flats
-  else if(u<.38){const x0=X0+12,z0=Z0+8+Math.floor(r()*(RS-16-AIRD));L.push({x0,z0,n:2,x1:x0+AIRW-1,z1:z0+AIRD-1,rk:k,air:1})}
-  else if(u<.84){const n=r()<.35?3:2,S=TSZ(n);mk(X0+8+Math.floor(r()*(RS-16-S)),Z0+8+Math.floor(r()*(RS-16-S)),n);
-    if(n===2&&r()<.3){const S2=TSZ(2);for(let t=0;t<6;t++){const x=X0+8+Math.floor(r()*(RS-16-S2)),z=Z0+8+Math.floor(r()*(RS-16-S2));
-      if(!L.some(o=>x<o.x1+24&&x+S2>o.x0-24&&z<o.z1+24&&z+S2>o.z0-24)){mk(x,z,2);break}}}}}
-  planCache.set(k,L);return L}
+  else if(u<.38){const x0=X0+12,z0=Z0+EM+Math.floor(r()*(RS-2*EM-AIRD));L.push({x0,z0,n:2,x1:x0+AIRW-1,z1:z0+AIRD-1,rk:k,air:1})}
+  else if(u<.84){const n=r()<.35?3:2,S=TSZ(n);mk(X0+EM+Math.floor(r()*(RS-2*EM-S)),Z0+EM+Math.floor(r()*(RS-2*EM-S)),n);
+    if(n===2&&r()<.3){const S2=TSZ(2);for(let t=0;t<6;t++){const x=X0+EM+Math.floor(r()*(RS-2*EM-S2)),z=Z0+EM+Math.floor(r()*(RS-2*EM-S2));
+      if(!L.some(o=>x<o.x1+GT&&x+S2>o.x0-GT&&z<o.z1+GT&&z+S2>o.z0-GT)){mk(x,z,2);break}}}}}
+  planCache.set(ck,L);return L}
 function planTowns(){towns.length=0;const wx=OX/RS,wz=OZ/RS;TOWNS_FP=OX+','+OZ;for(let rz=wz-1;rz<=wz+3;rz++)for(let rx=wx-1;rx<=wx+3;rx++)towns.push(...planRegion(rx,rz));
   towns.sort((a,b)=>(a.rk==='0,0'?-1:0)-(b.rk==='0,0'?-1:0))}
 const crateSpots=[],carSpots=[],indoorSpots=[],doorSpecs=[],sewerSpots=[],manholes=[];
@@ -1557,6 +1565,7 @@ function milBase(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS,sv=rng;rng=
   try{if(rng()>.5)return;const BW=60,BD=52;
     for(let t=0;t<120;t++){const x0=RI(X0+14,X1-15-BW),z0=RI(Z0+14,Z1-15-BD),x1=x0+BW-1,z1=z0+BD-1;
       if(Math.hypot((x0+x1)/2*VS-spawn.x,(z0+z1)/2*VS-spawn.z)<70)continue;
+      if(WORLD.sp&&townDist((x0+x1)/2,(z0+z1)/2)<BW/2+24)continue; // (spaced-out worlds: well clear of any town)
       let ok=true,lo=1e9,hi=-1e9;const hs=[];
       for(let x=x0-7;x<=x1+7&&ok;x+=2)for(let z=z0-7;z<=z1+7;z+=2){const c=(z-Z0)*RS+(x-X0);if(inTown(x,z)||Rg._road.has(c)||Rg._wl[c]||Rg._deck[c]){ok=false;break}const h=hm(x,z);hs.push(h);if(h<lo)lo=h;if(h>hi)hi=h}
       if(!ok||hi-lo>18||campSpecs.some(c=>c[0]>x0-10&&c[0]<x1+10&&c[1]>z0-10&&c[1]<z1+10))continue;
@@ -5770,7 +5779,9 @@ const SEASON_DAYS=3,SEASONS=['Spring','Summer','Autumn','Winter'];
 // a new world starts in the real season (by today's date, northern hemisphere: Mar-May spring, Jun-Aug summer, Sep-Nov autumn, Dec-Feb
 // winter) and from there the seasons turn every 3 in-game days like any world. The starting season (WORLD.sb) is saved with the world,
 // so reloading carries on where it was. With Real season off (developer mode only) a world starts in summer on day 1
-const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false};
+// sp: structures spaced further apart. Every new world has it; a world saved before it existed keeps the layout it was made with,
+// so its saved changes stay where they belong
+const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:true,genSp:true};
 const realSeason=()=>{const m=new Date().getMonth();return m>=2&&m<=4?0:m>=5&&m<=7?1:m>=8&&m<=10?2:3};
 const seasonOf=d=>(WORLD.sb+Math.floor((d-1)/SEASON_DAYS))%4;
 const worldSeasonStart=()=>{WORLD.sb=WORLD.realSeason?realSeason():1};worldSeasonStart();
@@ -11213,7 +11224,7 @@ function* resetWorldSteps(ns){
   for(const o of[...scene.children])if(!baseObjs.has(o))scene.remove(o);
   if(lodMesh){lodMesh.geometry.dispose();lodMesh=null}lodJob=null;lodC={x:1e9,z:1e9,rd:0,ox:0,oz:0,t:0,far:0};
   zombies=[];npcs=[];vehicles=[];crates=[];doors=[];doorMap.clear();traps=[];gibs=[];bags=[];drops=[];animals=[];fires=[];beds=[];decals.length=0;for(const F of FELLED)scene.remove(F.g);FELLED.length=0;manObjs.length=0;for(const f of FALLEN)scene.remove(f.m);FALLEN.length=0;miscObjs.length=0;
-  clearScratch();for(const k in KIND)KIND[k].used=null;stashes=[];roomIdx.clear();regions.clear();planCache.clear();RACE_T=null;RANGE_S=null;WORLD.genRace=!!WORLD.race;WORLD.genRange=WORLD.range|0;if(typeof linkCache!=='undefined')linkCache.clear();winQ=[];winTarget=null;winNew=[];pendR.clear();ENCQ.length=0;roster.length=0;rosterNames.clear();
+  clearScratch();for(const k in KIND)KIND[k].used=null;stashes=[];roomIdx.clear();regions.clear();planCache.clear();RACE_T=null;RANGE_S=null;WORLD.genRace=!!WORLD.race;WORLD.genRange=WORLD.range|0;WORLD.genSp=!!WORLD.sp;if(typeof linkCache!=='undefined')linkCache.clear();winQ=[];winTarget=null;winNew=[];pendR.clear();ENCQ.length=0;roster.length=0;rosterNames.clear();
   pLife.fill(0);pPos.fill(-100);blockDmg.clear();vox.fill(0);hmap.fill(0);
   seed=ns|0;rng=mulberry(seed);kills=0;day=1;tDay=.08;
   yield* worldInitSteps();
@@ -11228,7 +11239,7 @@ const r2=v=>Math.round(v*100)/100;
 function collectState(){
   for(const R of regions.values())if(R.live)gatherState(R);
   const emptySt=st=>!st||(!(st.fg&&st.fg.length)&&!(st.bg&&st.bg.length)&&!(st.to&&st.to.length)&&!st.c.length&&!st.d&&!st.vh.length&&!st.b.length&&!st.f.length&&!st.tr.length);
-  return{v:2,gv:GENV,seed,day,t:r2(tDay),k:kills,rs:WORLD.realSeason?1:0,sb:WORLD.sb,se:[r2(SEAS.snow),r2(SEAS.ice),r2(SEAS.leaf)],race:WORLD.race?1:0,range:WORLD.range|0,npcv:WORLD.npcv?1:0,
+  return{v:2,gv:GENV,sp:WORLD.sp?1:0,seed,day,t:r2(tDay),k:kills,rs:WORLD.realSeason?1:0,sb:WORLD.sb,se:[r2(SEAS.snow),r2(SEAS.ice),r2(SEAS.leaf)],race:WORLD.race?1:0,range:WORLD.range|0,npcv:WORLD.npcv?1:0,
     p:players.map(p=>({x:r2(p.pos.x),y:r2(p.pos.y),z:r2(p.pos.z),a:r2(p.yaw),hp:Math.round(p.hp),hu:Math.round(p.hunger),k:p.kills,pk:p.pk|0,n:p.nights|0,w:p.wear,pk:1,mg:p.mag|0,gn:p.gun||'pistol',bt:Math.round(p.batt??100),bh:Math.round(p.batHP??100),cr:p.creative?1:0,sf:Math.round(p.sawFuel||0),hb:p.hot,hs:p.hsel|0,
       i:Object.fromEntries(Object.entries(p.inv).filter(e=>e[1]>0)),s:p.spawnPt?[r2(p.spawnPt.x),r2(p.spawnPt.y),r2(p.spawnPt.z)]:0})),
     // only regions you changed or met people in are stored; everything else regrows from the seed
@@ -11275,7 +11286,7 @@ async function slotDel(i){try{await idbTry(db=>new Promise(res=>{const t=db.tran
 async function stateBytes(){const raw=new TextEncoder().encode(JSON.stringify(collectState()));const z=await zip(raw,0);const out=new Uint8Array((z||raw).length+1);out[0]=z?122:114;out.set(z||raw,1);return out}
 async function bytesState(u){let d=u.subarray(1);if(u[0]===122){d=await zip(d,1);if(!d)throw new Error('This browser cannot unpack compressed saves')}return JSON.parse(new TextDecoder().decode(d))}
 async function autoSave(){if(!running)return;askPersist();try{const b=await stateBytes();if(await slotPut(WORLD.slot,b)){const m=slotMeta(),p=players[0];
-    m[WORLD.slot-1]={day,seed,mode:WORLD.npcv?'npc view':WORLD.race?'racing':WORLD.range===2?'weather lab':WORLD.range?'gore lab':players.length>1?'2-player':p&&p.creative?'creative':'survival',t:Date.now(),kb:Math.max(1,Math.round(b.length/1024)),rs:WORLD.realSeason?1:0,st:worldStats()};slotMetaSet(m)}}catch(e){}}
+    m[WORLD.slot-1]={day,seed,mode:WORLD.npcv?'npc view':WORLD.race?'racing':WORLD.range===2?'weather lab':WORLD.range?'gore lab':players.length>1?'2-player':p&&p.creative?'creative':'survival',t:Date.now(),kb:Math.max(1,Math.round(b.length/1024)),rs:WORLD.realSeason?1:0,sp:WORLD.sp?1:0,st:worldStats()};slotMetaSet(m)}}catch(e){}}
 // the single save from before slots moves into slot 1
 // every world that's actually saved gets listed: a slot whose save is there but whose list entry is missing (or was lost) has its entry
 // rebuilt from the save itself
@@ -11285,7 +11296,7 @@ async function slotReconcile(){let bk=null;try{bk=await idbGet('meta')}catch(e){
   for(let n=1;n<=SLOT_N;n++){try{if(SLOTM[n-1])continue;let b=null;try{b=await slotGet(n)}catch(e){}if(!b||!b.length)continue;
     let e=Array.isArray(bk)&&bk[n-1]&&bk[n-1].seed!=null?{...bk[n-1]}:null;
     if(!e){let st=null;try{st=await bytesState(b)}catch(_){continue}if(!st||st.seed==null)continue;const p0=st.p&&st.p[0];
-      e={day:st.day|0||1,seed:st.seed,mode:st.npcv?'npc view':st.race?'racing':st.range===2?'weather lab':st.range?'gore lab':st.p&&st.p.length>1?'2-player':p0&&p0.cr?'creative':'survival',t:Date.now(),kb:Math.max(1,Math.round(b.length/1024)),rs:st.rs===0?0:1}}
+      e={day:st.day|0||1,seed:st.seed,mode:st.npcv?'npc view':st.race?'racing':st.range===2?'weather lab':st.range?'gore lab':st.p&&st.p.length>1?'2-player':p0&&p0.cr?'creative':'survival',t:Date.now(),kb:Math.max(1,Math.round(b.length/1024)),rs:st.rs===0?0:1,sp:st.sp?1:0}}
     if(SLOTM[n-1])continue;const m=slotMeta();m[n-1]=e;slotMetaSet(m);ch=true}catch(e){}}
   if(ch)try{renderSlots()}catch(e){}
   // keep the IndexedDB copy of the list current
@@ -11371,13 +11382,13 @@ function lsTick(){if(!LS.on||!running)return;
 function bgTick(){const el=$('#bgLoad');if(!el)return;if(!running){LS.bg=null;el.classList.add('hidden');return}if(LS.bg==null)return;const n=pendR.size;
   el.classList.add('hidden');if(n<=0)LS.bg=null} // (the land further out still streams in; there's just no note for it any more)
 function withSeed(ns,then){if(genBusy){LS.wait=()=>withSeed(ns,then);return}const btns=document.querySelectorAll('#start button');btns.forEach(b=>b.disabled=true);
-  if(ns===seed&&worldReady&&!worldUsed&&WORLD.genRace===!!WORLD.race&&(WORLD.genRange|0)===(WORLD.range|0)){btns.forEach(b=>b.disabled=false);then();return}
+  if(ns===seed&&worldReady&&!worldUsed&&WORLD.genRace===!!WORLD.race&&(WORLD.genRange|0)===(WORLD.range|0)&&!!WORLD.genSp===!!WORLD.sp){btns.forEach(b=>b.disabled=false);then();return}
   genShow(0);setTimeout(()=>genRun(genAll(false,ns),()=>{setMsg('');cacheStats();btns.forEach(b=>b.disabled=false);then()}),40)}
 function readSeed(){const v=$('#seedIn').value.trim();if(!v)return seed;if(/^-?\d+$/.test(v))return +v|0;let h=2166136261;for(const c of v)h=Math.imul(h^c.charCodeAt(0),16777619);return h|0}
 let startRace=false,startNpcv=false;
-function play(n){try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
+function play(n){try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=true;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
 function play2(n){const ns=readSeed();try{localStorage.setItem('deadground-seed',String(ns))}catch(e){}withSeed(ns,()=>{loadingSave=false;startGame(n);try{slotTimeApply(WORLD.slot)}catch(e){}})}
-function loadState(st){WORLD.npcv=!!st.npcv;WORLD.race=!!st.race;WORLD.range=st.range|0;withSeed(st.seed,()=>{lsSet(2,0,'Loading your save into the world…');loadingSave=true;startGame(st._pl||Math.max(1,st.p.length));applyState(st);
+function loadState(st){WORLD.sp=!!st.sp;WORLD.npcv=!!st.npcv;WORLD.race=!!st.race;WORLD.range=st.range|0;withSeed(st.seed,()=>{lsSet(2,0,'Loading your save into the world…');loadingSave=true;startGame(st._pl||Math.max(1,st.p.length));applyState(st);
   // a second player the save doesn't have starts right beside the first
   for(let i=st.p.length;i<players.length;i++){const p=players[i],o=players[0];if(!p||!o)continue;p.pos.copy(o.pos);p.pos.x+=1;p.eye=p.pos.y+1.6}
   if(st._slot)try{slotTimeApply(WORLD.slot)}catch(e){}
@@ -11556,7 +11567,7 @@ async function slotSwap(a,b){if(a===b||genBusy)return;const m=slotMeta(),[ba,bb]
 // a saved world made on the start screen, ready to play (its button says Loading... meanwhile, then Play now!)
 let preloadN=0;
 function preloadSlot(n){const e=slotMeta()[n-1];if(!e)return;if(slotReady(n)){renderSlots();return}preloadN=n;renderSlots();
-  WORLD.npcv=e.mode==='npc view';WORLD.race=e.mode==='racing';WORLD.range=e.mode==='range'||e.mode==='gore lab'?1:e.mode==='weather lab'?2:0;withSeed(e.seed,()=>{preloadN=0;renderSlots()})}
+  WORLD.sp=!!e.sp;WORLD.npcv=e.mode==='npc view';WORLD.race=e.mode==='racing';WORLD.range=e.mode==='range'||e.mode==='gore lab'?1:e.mode==='weather lab'?2:0;withSeed(e.seed,()=>{preloadN=0;renderSlots()})}
 function renderSlots(){const box=$('#slots');if(!box)return;const m=slotMeta(),pend=JSON.parse(localStorage.getItem('deadground-slotrs')||'[1,1,1]');
   // all five worlds are always listed, on every device: a saved one with its details, an empty one ready for a new game
   // (its Load in... opens Create new world for that slot)
@@ -11591,7 +11602,7 @@ function slotsFit(){const box=$('#slots');if(!box)return;const rows=[...box.quer
   box.style.height=(hs[0]+hs[1]+hs[2]+2*6+parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom)+parseFloat(cs.borderTopWidth)+parseFloat(cs.borderBottomWidth))+'px'}
 addEventListener('resize',()=>slotsFit())
 // a world that's already made (the one you just left, or the one generated on the start screen) loads without asking
-function slotReady(n){const e=slotMeta()[n-1];if(!e)return menuFresh(n);if(n===LEFT_SLOT)return true;return worldReady&&!worldUsed&&e.seed===seed&&!!WORLD.genRace===(e.mode==='racing')&&(WORLD.genRange|0)===(e.mode==='range'||e.mode==='gore lab'?1:e.mode==='weather lab'?2:0)}
+function slotReady(n){const e=slotMeta()[n-1];if(!e)return menuFresh(n);if(n===LEFT_SLOT)return true;return worldReady&&!worldUsed&&e.seed===seed&&!!WORLD.genRace===(e.mode==='racing')&&(WORLD.genRange|0)===(e.mode==='range'||e.mode==='gore lab'?1:e.mode==='weather lab'?2:0)&&!!WORLD.genSp===!!e.sp}
 // world names: each slot has its own, changed with Edit in the load dialog
 // each world's look on the start screen: an accent colour and a background
 const SLOT_BGS={plain:['Plain','none'],asphalt:['Asphalt','repeating-linear-gradient(90deg,#2a2a2a 0 18px,#303030 18px 20px)'],grass:['Grass','linear-gradient(180deg,#2f4a22,#1d2d15)'],
@@ -11697,7 +11708,7 @@ for(const o of scene.children)baseObjs.add(o);
 try{initPicEd()}catch(e){}setTimeout(()=>{netInit().catch(()=>{})},0);
 setTimeout(()=>{if(genBusy||worldReady){setTimeout(iconWarm,1500);return} /* a play button already started making the world */
   // the world made while you're on the start screen is the saved Apocalypse world (slot 1), so Play now! goes straight in
-  try{const e=slotMeta()[0];if(e&&e.seed!=null&&!/racing|range|weather/.test(e.mode||'')){seed=e.seed|0;WORLD.race=false;WORLD.range=0}}catch(e){}
+  try{const e=slotMeta()[0];if(e&&e.seed!=null&&!/racing|range|weather/.test(e.mode||'')){seed=e.seed|0;WORLD.race=false;WORLD.range=0;WORLD.sp=!!e.sp}}catch(e){}
   genRun(genAll(true),()=>{setTimeout(iconWarm,300);$('#seedIn').placeholder=String(seed);setMsg('');cacheStats();renderSlots();document.querySelectorAll('#start button').forEach(b=>b.disabled=false)})},40);
 try{mwInit()}catch(e){}
 updSky();requestAnimationFrame(frame);
