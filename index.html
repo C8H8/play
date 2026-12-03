@@ -7484,6 +7484,12 @@ let LEFT_SLOT=0;async function toMainMenu(){if(!running)return;if(EMU_MOBILE){EM
 $('#pMenu').onclick=()=>toMainMenu();$('#mMain').onclick=()=>toMainMenu();
 // ---- Esc pauses the game: Resume, Settings, Main Menu. Esc again resumes (or goes back from Settings)
 {const rows=$('#setRows');for(const id of['rdSel2','farSel2','gfxSel2','dofSel2','alSel','devSel2']){{const pl=$('#pixSel2');if(pl&&pl.closest('label'))pl.closest('label').classList.add('hidden')}const el=$('#'+id),l=el&&el.closest('label');if(l){l.style.display='flex';l.style.justifyContent='space-between';l.style.alignItems='center';l.style.gap='12px';rows.appendChild(l)}}}
+// game mode, at the top of the in-game Settings: survival or creative for everyone in the world (as picking it when loading does)
+{const l=document.createElement('label');l.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px';
+  l.innerHTML='Game mode <select id="gmSel"><option value="s">Survival</option><option value="c">Creative</option></select>';$('#setRows').prepend(l);
+  $('#gmSel').addEventListener('change',e=>{const c=e.target.value==='c';for(const p of players){const was=p.creative;p.creative=c;p.fly=p.fly&&c;
+    if(was!==c)msg(p,c?'Creative mode: every block, unlimited, no damage. Double-tap jump to fly':'Survival mode')}if(menuP)renderMenu()})}
+const gmSync=()=>{const g=$('#gmSel');if(g)g.value=players[0]&&players[0].creative?'c':'s'};
 let pauseUnlockT=0;
 function pauseOpen(){if(!running)return;paused=true;$('#pRspAsk').classList.add('hidden');$('#pBtns').classList.remove('hidden');$('#setDlg').classList.add('hidden');$('#pause').classList.remove('hidden');if(document.pointerLockElement)document.exitPointerLock()}
 function pauseClose(){paused=false;$('#pause').classList.add('hidden');$('#setDlg').classList.add('hidden');if(!isTouch)lock()}
@@ -7491,7 +7497,7 @@ function pauseClose(){paused=false;$('#pause').classList.add('hidden');$('#setDl
 const pRspAsk=on=>{$('#pRspAsk').classList.toggle('hidden',!on);$('#pBtns').classList.toggle('hidden',on)};
 $('#pRspB').onclick=()=>pRspAsk(true);$('#pRspNo').onclick=()=>pRspAsk(false);
 $('#pRspYes').onclick=()=>{pRspAsk(false);const p=players[0];if(p)unstick(p);pauseClose()};
-$('#pSet').onclick=()=>{$('#pause').classList.add('hidden');$('#setDlg').classList.remove('hidden')};
+$('#pSet').onclick=()=>{gmSync();$('#pause').classList.add('hidden');$('#setDlg').classList.remove('hidden')};
 $('#setBack').onclick=()=>{$('#setDlg').classList.add('hidden');$('#pause').classList.remove('hidden')};
 addEventListener('keydown',e=>{if(e.code!=='Escape'||e.repeat||!running||LS.on)return;
   if(!$('#setDlg').classList.contains('hidden')){e.preventDefault();e.stopImmediatePropagation();$('#setBack').click();return}
