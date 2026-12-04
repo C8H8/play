@@ -6169,6 +6169,12 @@ function freeSpot(x,y,z){if(!inWin(vc(x)-16,vc(z)-16)||!inWin(vc(x)+16,vc(z)+16)
     const X=(vc(x)+i+.5)*VS,Y=(vc(y+.01)+dy)*VS+(r===0&&dy===0?y-vc(y+.01)*VS:0),Z=(vc(z)+j+.5)*VS;if(ok(X,Y,Z))return new V3(r===0?x:X,Y,r===0?z:Z)}
   // nothing nearby: stand on top of whatever is in this column
   let gy=H-2;while(gy>0&&!solid(vc(x),gy,vc(z)))gy--;let yy=(gy+1)*VS;for(let n=0;n<40&&hit(x,yy+.02,z,.3,1.75);n++)yy+=VS;return new V3(x,yy,z)}
+// flying and caught inside blocks (something built or loaded where you are, a branch you clipped): rise straight up to the first
+// clear space, or out to the nearest clear air beside you; never down to the ground the way settle does for someone on foot
+function flyFree(p){const x=p.pos.x,z=p.pos.z,y0=p.pos.y,clear=(X,Y,Z)=>!hit(X,Y+.02,Z,.3,1.75);
+  for(let k=1;k<=24;k++){const Y=y0+k*VS;if(Y>(H-3)*VS)break;if(clear(x,Y,z)){p.pos.y=Y;p.vel.y=Math.max(0,p.vel.y);p.eye=Y+1.6;return}}
+  for(let r=1;r<=6;r++)for(const[dx,dz]of[[r,0],[-r,0],[0,r],[0,-r],[r,r],[-r,r],[r,-r],[-r,-r]]){const X=x+dx*VS,Z=z+dz*VS;if(clear(X,y0,Z)){p.pos.x=X;p.pos.z=Z;return}}
+  settle(p)}
 function settle(p,quiet){if(p.crawl&&!hit(p.pos.x,p.pos.y+.02,p.pos.z,.28,.45)){p.stuckT=0;return false}const q=freeSpot(p.pos.x,p.pos.y,p.pos.z);p.crawl=false;const moved=q.distanceTo(p.pos)>.05;p.pos.copy(q);p.vel.set(0,0,0);p.eye=p.pos.y+1.6;p.crouch=false;p.stuckT=0;if(moved&&!quiet)msg(p,'Moved you out of the blocks');return moved}
 function respawn(p,choice){p.pos.copy(respawnAt(p,choice||respawnOpts(p)[p.rspSel||0]||'Crossroads'));ensureWindowAt(p.pos);settle(p,true);p.vel.set(0,0,0);p.hp=100;p.hunger=Math.max(p.hunger,60);p.body.g.rotation.x=0;p.eye=p.pos.y+1.6;p.dead=0;msg(p,'Back on your feet')}
 function nearestZombieInFront(p,dir,range){
@@ -6537,7 +6543,7 @@ function updatePlayer(p,dt){
   if(!p.crawl){if(inp.crouch)p.crouch=true;else if(p.crouch&&!hit(p.pos.x,p.pos.y+.02,p.pos.z,.3,1.75))p.crouch=false}
   if(p.fly&&inp.crouch)p.crouch=false;
   // watchdog: if a block ends up inside you (placed, loaded or fallen in), duck if that frees you, otherwise move to the nearest free spot
-  if(inWin(vc(p.pos.x),vc(p.pos.z))&&hit(p.pos.x,p.pos.y+.02,p.pos.z,.28,p.crawl?.45:p.crouch?1.05:1.75)){p.stuckT=(p.stuckT||0)+dt;if(p.stuckT>.25){if(!p.crouch&&!hit(p.pos.x,p.pos.y+.02,p.pos.z,.28,1.05)){p.crouch=true;p.stuckT=0}else settle(p)}}else p.stuckT=0;
+  if(inWin(vc(p.pos.x),vc(p.pos.z))&&hit(p.pos.x,p.pos.y+.02,p.pos.z,.28,p.crawl?.45:p.crouch?1.05:1.75)){p.stuckT=(p.stuckT||0)+dt;if(p.stuckT>.25&&p.fly){p.stuckT=0;flyFree(p)}else if(p.stuckT>.25){if(!p.crouch&&!hit(p.pos.x,p.pos.y+.02,p.pos.z,.28,1.05)){p.crouch=true;p.stuckT=0}else settle(p)}}else p.stuckT=0;
   const fdep=floodDepth(p.pos.y),inWater=get(vc(p.pos.x),vc(p.pos.y+.5),vc(p.pos.z))===255;p.swim=inWater||fdep>1.15;p.wade=fdep>.15&&!p.swim;
   const PH=p.crawl?.45:p.crouch?1.05:1.75;p.body.g.scale.y=p.crouch&&!p.crawl?.62:1;
   const sp=(p.crawl?1.3:sprint&&!p.crouch?7.2:p.crouch?2.2:4.4)*(p.aim?.5:1)*(1-.45*lg)*(p.wade?.6:1)*(WX.type==='snow'&&WX.amt>.3&&!underground(p.pos)?.8:1);p.vel.x=mx*sp;p.vel.z=mz*sp;p.vel.y=Math.max(-18,p.vel.y-24*dt);
