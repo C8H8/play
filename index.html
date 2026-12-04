@@ -1042,7 +1042,7 @@ body #coinBadge{display:none!important}
 <div id="setDlg" class="screen hidden" style="background:rgba(0,0,0,.6)"><div class="kit" style="max-width:460px;max-height:90vh;overflow-y:auto">
   <h2 style="font-size:32px;color:var(--rust);margin:0 0 12px">Settings</h2>
   <div id="setRows" style="display:flex;flex-direction:column;gap:10px"></div>
-  <div class="row" style="margin-top:16px"><button id="setBack">Back</button></div></div></div></div>
+  <div class="row hidden" style="margin-top:16px"><button id="setBack">Back</button></div></div></div></div>
 
 <div id="devHud" class="hidden"><button id="devMin" aria-label="Minimise developer info">&#9650;</button><span id="devTxt"></span></div><div id="profBox" class="hidden"></div><div id="devFps" class="hidden"></div><div id="coords" class="hidden"></div>
 <div id="map" class="screen hidden" style="background:rgba(0,0,0,.72)"><div class="kit" style="text-align:center;max-width:560px">
@@ -1645,7 +1645,7 @@ function* restOfRegion2Steps(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS
   const mine=towns.filter(t=>t.rk===Rg.key);
   for(const T of mine)if(!T.air){sewerTown(T);yield}
   for(const T of mine)if(T.air){airport(T);yield}
-  for(const t of mine){if(t.air)continue;CITY=!!t.city;const lots=[];if(t.gx){for(let i=0;i+1<t.gx.length;i++)for(let j=0;j+1<t.gz.length;j++){const xs=subLots(t.gx[i],t.gx[i+1]),zs=subLots(t.gz[j],t.gz[j+1]);for(const a of xs)for(const b of zs)lots.push([t.x0+a,t.z0+b,i,j,a===xs[0],a===xs[xs.length-1]])}}
+  for(const t of mine){if(t.air)continue;CITY=!!t.city;t._lr=[];const lots=[];if(t.gx){for(let i=0;i+1<t.gx.length;i++)for(let j=0;j+1<t.gz.length;j++){const xs=subLots(t.gx[i],t.gx[i+1]),zs=subLots(t.gz[j],t.gz[j+1]);for(const a of xs)for(const b of zs)lots.push([t.x0+a,t.z0+b,i,j,a===xs[0],a===xs[xs.length-1]])}}
     else for(let lx=t.x0+15;lx+30<=t.x1;lx+=P)for(let lz=t.z0+15;lz+30<=t.z1;lz+=P)lots.push([lx,lz]);
     // the big town gets one of each; small towns a couple (never the lot next to the spawn crossroads)
     const main=t.rk==='0,0'&&t.n===4,extra=t.city?['mall','gas','park','college']:main?['mall','gas','park']:t.n===3?(rng()<.7?['gas','park']:['gas']):t.n===2?(rng()<.5?['gas']:rng()<.6?['park']:[]):(rng()<.45?['gas']:[]),
@@ -1669,7 +1669,7 @@ function* restOfRegion2Steps(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS
       // layout 5: the front goes on whichever side (north or south) the nearer street is
       let south=false;if((WORLD.sp|0)>=5&&t.gx){const m=gridMask(t),Wd=t.x1-t.x0+1,a=Math.min(Wd-1,lx-t.x0+((mgk===1?P+30:LS)>>1)),dn=(()=>{for(let d=1;d<40;d++){const b=lz-t.z0-d;if(b<0)return 99;if(m[b*Wd+a]===1)return d}return 99})(),
           ds=(()=>{for(let d=0;d<40;d++){const b=lz-t.z0+LS+d;if(b>t.z1-t.z0)return 99;if(m[b*Wd+a]===1)return d+1}return 99})();south=ds<dn}
-      const at=(SX,SZ,f)=>south?flipLot(lx,lz,SX,SZ,f):f();
+      const at=(SX,SZ,f)=>{(t._lr=t._lr||[]).push([lx,lz,SX,SZ]);return south?flipLot(lx,lz,SX,SZ,f):f()};
       if(mgk===1){at(P+30,30,()=>officeTower(lx,lz,P+30,30));CITY=!!t.city;yield;continue}
       at(LS,LS,()=>{if(k==='gas')gasStation(lx,lz,30);else if(k==='park')park(lx,lz,30);else if(k==='mall')mall(lx,lz,30);
       else if(k)commercial(lx,lz,30,k);
@@ -1698,7 +1698,9 @@ function* restOfRegion2Steps(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS
   if(Rg._dash)for(const[x,z,ry,a]of Rg._dash)if(!inTown(x|0,z|0))furnSpecs.push(['rdash',x*VS,(ry+1)*VS,z*VS,a]);
   yield;decorateCaves(Rg);yield;
   if(Rg.rx===0&&Rg.rz===0)carSpots.push({x:(MAIN+2*P+3)*VS,z:(MAIN+P+32)*VS,yaw:Math.PI,type:'car',good:true});
-  for(const T of mine)if(!T.air)for(let i=0,tries=0;i<(T.city?T.n*9:T.n*3)+1&&tries<(T.city?400:120);tries++){
+  // (layout 8: about three times the parked cars: a town of 4 blocks gets 42, a city about 105)
+  const MANY=(WORLD.sp|0)>=8;
+  for(const T of mine)if(!T.air)for(let i=0,tries=0;i<(MANY?(T.city?T.n*26:T.n*10+2):(T.city?T.n*9:T.n*3)+1)&&tries<(MANY?(T.city?1400:600):(T.city?400:120));tries++){
     const vt=pickVType(),vL=VT[vt].L;
     const alongZ=rng()<.5,k=RI(0,T.n),ln=rng()<.5?3:9,sx_=T.gx?T.gx[k%T.gx.length]:P*k,sz_=T.gx?T.gz[k%T.gz.length]:P*k,x=alongZ?(T.x0+sx_+ln)*VS:R((T.x0+8)*VS,(T.x1-8)*VS),z=alongZ?R((T.z0+8)*VS,(T.z1-8)*VS):(T.z0+sz_+ln)*VS;
     let cx_=x,cz_=z,cy_=(alongZ?0:Math.PI/2);if(T.st){const S_=T.st[Math.floor(rng()*T.st.length)].p,L=stLen(S_),q=stAt(S_,8+rng()*Math.max(1,L-16)),o=ln-6;
@@ -1714,6 +1716,7 @@ function* restOfRegion2Steps(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS
   for(let i=0,t=0;i<2&&t<60;t++){const x=RI(X0+20,X1-21),z=RI(Z0+20,Z1-21);if(inTown(x,z)||townDist(x,z)<30)continue;const ty=topY(x,z);if(ty!==hm(x,z)||woodBase(get(x,ty,z))===B.LEAF)continue;
     campSpecs.push([x,z,0,rng()<.4?1:0]);i++}
   yield;for(const T of mine)roadDecor(T); // last, so older saves' broken-decor indices still line up
+  if((WORLD.sp|0)>=9)for(const T of mine)if(!T.air&&T.gx)yield* townHills(T);
   milBase(Rg); // after everything, on its own random stream, so it never shifts what older saves remember
 }
 // ---------------- corporate military compounds: a walled concrete pad out in the wilds with watchtowers, an HQ, barracks and an armory.
@@ -1817,6 +1820,40 @@ function roadDecor(T){if(T.air)return;const y=(G+1)*VS,ys=(G+2)*VS,n=Math.round(
     for(const[sx,sz,yaw]of appr){const vx=sx<0?ix-2:ix+13,vz=sz<0?iz-2:iz+13;if(vx<T.x0||vz<T.z0||vx>T.x1||vz>T.z1)continue;
       const along=Math.abs(Math.sin(yaw))<.5;
       add([kind,(vx+.5)*VS,ys,(vz+.5)*VS,yaw,{lit:along?lit:2-lit,names:first?[nmX[i],nmZ[j]]:null}]);first=false}}}
+// layout 9: a town's ground rises and falls. Each town gets its own strength and spacing: half stay flat, most of the rest rise a block
+// or two (half a metre to a metre), a few get real hills (up to 3 m). A smooth field over the town, fading to nothing over its last 20
+// blocks (so it meets the land and roads round it) and, in the home town, round the spawn crossroads. The town is built flat first,
+// then every column is lifted by its amount from the bedrock-side up (sewers, basements and all); each lot lifts as one piece so its
+// building stays whole, while streets and sidewalks follow the field. Everything recorded in the town (furniture, beds, crates, spots,
+// doors, windows, homes, rooms, signs) is lifted with its column. Manholes only stay where the street wasn't lifted
+function* townHills(T){const r=mulberry(rhash(T.x0,T.z0,97)),u=r();let I=u<.5?0:u<.8?1+r()*1.5:u<.95?2.5+r()*1.5:4.5+r()*1.5;if(T.rk==='0,0')I=Math.min(I,2);if(I<.6)return;
+  const lam=40+r()*130,ox=r()*900,oz=r()*900,W_=T.x1-T.x0+1,H_=T.z1-T.z0+1,f=new Float32Array(W_*H_),dh=new Int8Array(W_*H_);
+  let sx=-1e9,sz=-1e9;if(T.rk==='0,0'&&T.pj){const si=T.gx.indexOf(2*P),sj=T.gz.indexOf(2*P);if(si>=0&&sj>=0){const c=townPt(T,si,sj);sx=c[0];sz=c[1]}}
+  for(let b=0;b<H_;b++)for(let a=0;a<W_;a++){const e=Math.min(a,b,W_-1-a,H_-1-b),k=Math.max(0,Math.min(1,(e-2)/20)),t=k*k*(3-2*k),
+      sp=Math.max(0,Math.min(1,(Math.hypot(a-sx,b-sz)-24)/30)),x=T.x0+a,z=T.z0+b,n=vnoise(x/lam+ox,z/lam+oz)*.7+vnoise(x/(lam*.45)+oz,z/(lam*.45)+ox)*.3;
+    f[b*W_+a]=I*t*sp*Math.max(0,(n-.25)/.75);dh[b*W_+a]=Math.round(f[b*W_+a])}
+  for(const[lx,lz,SX,SZ]of T._lr||[]){const a0=lx-T.x0,b0=lz-T.z0,c=Math.round(f[Math.min(H_-1,b0+(SZ>>1))*W_+Math.min(W_-1,a0+(SX>>1))]);
+    for(let b=Math.max(0,b0);b<Math.min(H_,b0+SZ);b++)for(let a=Math.max(0,a0);a<Math.min(W_,a0+SX);a++)dh[b*W_+a]=c}
+  const D=(x,z)=>{const a=Math.floor(x)-T.x0,b=Math.floor(z)-T.z0;return a<0||b<0||a>=W_||b>=H_?0:dh[b*W_+a]};
+  // manholes where the street rises: filled in (the shaft becomes ground, the lid road) and dropped
+  for(let i=manholes.length-1;i>=0;i--){const m=manholes[i];if(m.x<T.x0||m.x>T.x1||m.z<T.z0||m.z>T.z1)continue;if(!(D(m.x,m.z)||D(m.x+1,m.z)||D(m.x,m.z+1)||D(m.x+1,m.z+1)))continue;
+    for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let y=SY+7;y<=G;y++)setv(m.x+a,y,m.z+b,y===G?B.ASPH:y>G-4?B.DIRT:B.STONE);manholes.splice(i,1)}
+  const F=G-12;
+  for(let b=0;b<H_;b++){for(let a=0;a<W_;a++){const d=dh[b*W_+a];if(!d)continue;const x=T.x0+a,z=T.z0+b;
+      for(let y=H-1-d;y>=F;y--)setv(x,y+d,z,get(x,y,z));const fill=get(x,F+d,z);for(let y=F;y<F+d;y++)setv(x,y,z,fill);hmap[md(z)*W+md(x)]+=d}
+    if(b%24===23)yield}
+  {const cm=new Map();for(let b=0;b<H_;b++)for(let a=0;a<W_;a++){const d=dh[b*W_+a];if(d)cm.set(md(T.z0+b)*W+md(T.x0+a),d)}const mv=[];
+    for(const[k,v]of BWOOD){const d=cm.get(k%(W*W));if(d)mv.push([k,v,d])}for(const[k]of mv)BWOOD.delete(k);for(const[k,v,d]of mv)BWOOD.set(k+d*W*W,v)} // (tree bark goes up with its column)
+  for(const q of furnSpecs)q[2]+=D(q[1]/VS,q[3]/VS)*VS;
+  for(const q of bedSpecs)q[1]+=D(q[0]/VS,q[2]/VS)*VS;
+  for(const q of crateSpots)q[1]+=D(q[0]/VS,q[2]/VS)*VS;
+  for(const q of indoorSpots)q[1]+=D(q[0]/VS,q[2]/VS)*VS;
+  for(const q of sewerSpots)q[1]+=D(q[0]/VS,q[2]/VS)*VS;
+  for(const q of signSpecs)q.y+=D(q.x/VS,q.z/VS)*VS;
+  for(const d of doorSpecs)d.y+=D(d.x,d.z);
+  for(const w of winSpecs)w[1]+=D(w[0],w[2]);
+  for(const h of homes){const d=D((h.x0+h.x1)/2,(h.z0+h.z1)/2);if(d)h.g+=d}
+  for(const q of paintRooms){const d=D((q.x0+q.x1)/2,(q.z0+q.z1)/2);if(d){q.y0+=d;q.y1+=d}}}
 // a layout-6 town's street markings: the lane line in pieces following the street's bends (stopping short of the crossings the way
 // straight ones do), a crossing at each end, signs beside the street facing its traffic; crossing controls as in layout 4
 function stDecor(T,add,nmX,nmZ,y,ys,big){const X0=T.x0,Z0=T.z0,road=(x,z)=>x>=X0&&z>=Z0&&x<=T.x1&&z<=T.z1&&gridMask(T)[(z-Z0)*(T.x1-X0+1)+(x-X0)]===1;
@@ -2122,7 +2159,7 @@ let CITY=false;
 function building(lx,lz,S){
   resv=new Set();winFront=new Set();const hurt=rng()<.3;WB=hurt?.5:.08;const w0=winSpecs.length,wild=rng()<(hurt?.55:.18);if(wild)WB=Math.max(WB,.35);
   // city buildings fill their lots; town houses are smaller and set back from the street, leaving room for yards and driveways
-  const w=CITY?RI(22,S):RI(20,25),d=CITY?RI(22,S):RI(19,24),x0=lx+RI(0,S-w),z0=CITY?lz+RI(0,S-d):lz+RI(2,Math.max(2,Math.min(4,S-d-4))),x1=x0+w-1,z1=z0+d-1;
+  const fitS=(WORLD.sp|0)>=8&&S<30,w=CITY?RI(22,S):fitS?RI(Math.min(20,S-4),Math.min(25,S-2)):RI(20,25),d=CITY?RI(22,S):fitS?RI(Math.min(19,S-7),Math.min(24,S-6)):RI(19,24), /* (layout 8: a house in a squeezed lot always fits it, set back from the street) */x0=lx+RI(0,S-w),z0=CITY?lz+RI(0,S-d):lz+RI(2,Math.max(2,Math.min(4,S-d-4))),x1=x0+w-1,z1=z0+d-1;
   const rail=['wood','metal','none','wood','metal'][RI(0,4)],trimC=rng()<.6?0:RI(1,2);
   const floors=CITY?RI(3,6):RI(1,3),g=G+1,mat=rng()<.5?B.CONC:B.BRICK,top=g+floors*FH,BD=7;WMAT=mat;WTRIM=trimC;
   for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
@@ -6029,9 +6066,9 @@ const SEASON_DAYS=3,SEASONS=['Spring','Summer','Autumn','Winter'];
 // winter) and from there the seasons turn every 3 in-game days like any world. The starting season (WORLD.sb) is saved with the world,
 // so reloading carries on where it was. With Real season off (developer mode only) a world starts in summer on day 1
 // sp: the world layout. 1: structures spaced further apart. 2: also towns in nearly every region, fewer military bases, and every region
-// of the window gets its towns. 3: also towns with streets laid out their own way (townGrid). 4: also their crossings moved off the plan, so streets lean. 5: also every building faces its street. 6: also inner streets bend. 7: also blocks with 3 and 5 corners. New worlds get the newest; a world keeps the layout it was made with,
+// of the window gets its towns. 3: also towns with streets laid out their own way (townGrid). 4: also their crossings moved off the plan, so streets lean. 5: also every building faces its street. 6: also inner streets bend. 7: also blocks with 3 and 5 corners. 8: also about three times the parked cars. 9: also hilly towns (townHills). New worlds get the newest; a world keeps the layout it was made with,
 // so its saved changes stay where they belong
-const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:7,genSp:7};
+const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:9,genSp:9};
 const realSeason=()=>{const m=new Date().getMonth();return m>=2&&m<=4?0:m>=5&&m<=7?1:m>=8&&m<=10?2:3};
 const seasonOf=d=>(WORLD.sb+Math.floor((d-1)/SEASON_DAYS))%4;
 const worldSeasonStart=()=>{WORLD.sb=WORLD.realSeason?realSeason():1};worldSeasonStart();
@@ -6691,7 +6728,10 @@ function updatePlayer(p,dt){
   const fdep=floodDepth(p.pos.y),inWater=get(vc(p.pos.x),vc(p.pos.y+.5),vc(p.pos.z))===255;p.swim=inWater||fdep>1.15;p.wade=fdep>.15&&!p.swim;
   const PH=p.crawl?.45:p.crouch?1.05:1.75;p.body.g.scale.y=p.crouch&&!p.crawl?.62:1;
   const sp=(p.crawl?1.3:sprint&&!p.crouch?7.2:p.crouch?2.2:4.4)*(p.aim?.5:1)*(1-.45*lg)*(p.wade?.6:1)*(WX.type==='snow'&&WX.amt>.3&&!underground(p.pos)?.8:1);p.vel.x=mx*sp;p.vel.z=mz*sp;p.vel.y=Math.max(-18,p.vel.y-24*dt);
-  if(p.creative&&inp.jump&&!p.jumpHeld){const t=performance.now();if(t-(p.lastJump||0)<300){p.fly=!p.fly;msg(p,p.fly?'Flying — jump to rise, crouch to sink, double-tap jump to land':'Landed')}p.lastJump=t}p.jumpHeld=!!inp.jump;
+  // double-tap jump starts flying; it never stops it (tapping jump to climb kept switching flying off mid-air, dropping you to the
+  // ground). Sinking (crouch) onto the ground lands you
+  if(p.creative&&inp.jump&&!p.jumpHeld){const t=performance.now();if(!p.fly&&t-(p.lastJump||0)<300){p.fly=true;msg(p,'Flying: jump to rise, crouch to sink, sink to the ground to land')}p.lastJump=t}p.jumpHeld=!!inp.jump;
+  if(p.fly&&!p.devFly&&inp.crouch&&p.grounded){p.fly=false;msg(p,'Landed')}
   if(p.devFly&&inp.jump){p.devFly=false;p.fly=false}if(!p.creative&&!p.devFly)p.fly=false;
   if(p.fly){const fs=sprint?18:9;p.vel.x=mx*fs;p.vel.z=mz*fs;p.vel.y=(inp.jump?1:0)*8-(inp.crouch?1:0)*8;p.crouch=false}
   else if(p.swim){p.vel.x*=.55;p.vel.z*=.55;p.vel.y=inp.jump?3:Math.max(p.vel.y,-1.6)}
@@ -11654,7 +11694,7 @@ function withSeed(ns,then){if(genBusy){LS.wait=()=>withSeed(ns,then);return}cons
   genShow(0);setTimeout(()=>genRun(genAll(false,ns),()=>{setMsg('');cacheStats();btns.forEach(b=>b.disabled=false);then()}),40)}
 function readSeed(){const v=$('#seedIn').value.trim();if(!v)return seed;if(/^-?\d+$/.test(v))return +v|0;let h=2166136261;for(const c of v)h=Math.imul(h^c.charCodeAt(0),16777619);return h|0}
 let startRace=false,startNpcv=false;
-function play(n){try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=7;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
+function play(n){try{if(!nwGave&&!loadingSave&&WORLD.slot){slotNameSet(WORLD.slot,randWorldName());renderSlots()}}catch(e){}nwGave=false;try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=9;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
 function play2(n){const ns=readSeed();try{localStorage.setItem('deadground-seed',String(ns))}catch(e){}withSeed(ns,()=>{loadingSave=false;startGame(n);try{slotTimeApply(WORLD.slot)}catch(e){}})}
 function loadState(st){WORLD.sp=st.sp|0;WORLD.npcv=!!st.npcv;WORLD.race=!!st.race;WORLD.range=st.range|0;withSeed(st.seed,()=>{lsSet(2,0,'Loading your save into the world…');loadingSave=true;startGame(st._pl||Math.max(1,st.p.length));applyState(st);
   // a second player the save doesn't have starts right beside the first
@@ -11774,12 +11814,13 @@ function playDlg(n,mode){const e=slotMeta()[n-1];const fresh=!e&&!!SLOT_DEF[n-1]
   $('#pdNo').onclick=()=>{d.classList.add('hidden');if(preloadN===n){preloadN=0;if(LS.wait)LS.wait=null;else if(genBusy)genRun.cancel=true;document.querySelectorAll('#start button').forEach(b=>b.disabled=false);renderSlots();setMsg('Loading cancelled')}};
   d.classList.remove('hidden')}
 // ---- Create new world: every choice in one place (name, type, mode, players, seed, which save slot)
-const NW_NAMES={apoc:'Apocalypse',race:'Race track',range:'Combat arena',wx:'Weather lab',npcv:'NPC world'};let nwNamed=false;
+const NW_NAMES={apoc:'Apocalypse',race:'Race track',range:'Combat arena',wx:'Weather lab',npcv:'NPC world'};let nwNamed=false,nwGave=false;
+const randWorldName=()=>{let a,n;do{a=pick(QP_A);n=pick(QP_N)}while(a===n);return a+' '+n};
 function newDlg(slot){const d=$('#newDlg'),m=slotMeta();
   // the slot: the one asked for, else the first empty one, else the highlighted one
   const sl=slot||(m.findIndex((e,i)=>!e&&i>=SLOT_DEF.length)+1)||(m.findIndex(e=>!e)+1)||selSlot;const S=$('#nwSlot');
   S.innerHTML=m.map((e,i)=>`<option value="${i+1}">Slot ${i+1}: ${escH(slotName(i+1))} — ${e?`day ${e.day}, ${e.mode} (will be replaced)`:'empty'}</option>`).join('');S.value=String(sl);
-  const T=$('#nwType');T.value=slot===2&&!m[1]?'race':slot===1&&!m[0]?'apoc':(T.value||'apoc');nwNamed=false;$('#nwName').value=NW_NAMES[T.value];
+  const T=$('#nwType');T.value=slot===2&&!m[1]?'race':slot===1&&!m[0]?'apoc':(T.value||'apoc');nwNamed=false;$('#nwName').value=randWorldName();
   $('#nwMode').value='s';$('#nwPl').value='1';$('#nwSeed').value=String((Math.random()*1e9)|0);nwWarn();d.classList.remove('hidden');setTimeout(()=>$('#nwName').focus(),30)}
 function nwWarn(){const n=+$('#nwSlot').value,e=slotMeta()[n-1];$('#nwWarn').textContent=e?`Slot ${n} has a saved world (${slotName(n)}, day ${e.day}): it will be replaced when the new one saves.`:''}
 $('#bNew').onclick=()=>newDlg(0);
@@ -11787,10 +11828,10 @@ $('#nwNo').onclick=$('#nwX').onclick=()=>$('#newDlg').classList.add('hidden');{c
 $('#nwRand').onclick=()=>{$('#nwSeed').value=String((Math.random()*1e9)|0)};
 $('#nwSlot').onchange=nwWarn;
 $('#nwName').oninput=()=>{nwNamed=true};
-$('#nwType').onchange=()=>{if(!nwNamed)$('#nwName').value=NW_NAMES[$('#nwType').value]};
+$('#nwType').onchange=()=>{};
 $('#nwGo').onclick=()=>{const n=+$('#nwSlot').value,t=$('#nwType').value,e=slotMeta()[n-1];
   if(e&&!confirm(`Replace ${slotName(n)} (day ${e.day}) in slot ${n} with the new world?`))return;
-  $('#newDlg').classList.add('hidden');selSlot=n;slotNameSet(n,$('#nwName').value||NW_NAMES[t]);$('#seedIn').value=$('#nwSeed').value.trim();
+  $('#newDlg').classList.add('hidden');selSlot=n;slotNameSet(n,$('#nwName').value.trim()||randWorldName());nwGave=true;$('#seedIn').value=$('#nwSeed').value.trim();
   try{localStorage.setItem('deadground-wtype',t)}catch(_){}
   // (the slot is already confirmed here, so the usual "replace this slot?" question isn't asked again)
   const pend=JSON.parse(localStorage.getItem('deadground-slotrs')||'[1,1,1]');WORLD.slot=n;WORLD.realSeason=!DEV||pend[n-1]!==0;worldSeasonStart();try{curSeason=-1;applySeason(true)}catch(_){}
