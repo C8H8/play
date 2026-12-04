@@ -1215,7 +1215,7 @@ function townDist(x,z){let m=1e9;for(const t of towns){const dx=Math.max(t.x0-4-
 // crossings are left out, so blocks join into long, L and T shapes and streets end at T-junctions; every crossing can still be reached.
 // gx/gz: where each street starts across x/z (from the town's corner, 12 wide). cut: the stretches left out, 'v'+street+','+stretch
 // for a street running along z, 'h'+... along x. off: in a city, the cuts an office tower is built across. All from the town's own hash
-function townGrid(t,home,jit){const r=mulberry(rhash(t.x0,t.z0,71)),tot=t.n*P,ri=k=>Math.floor(r()*k);
+function townGrid(t,home,jit,faceSt){const r=mulberry(rhash(t.x0,t.z0,71)),tot=t.n*P,ri=k=>Math.floor(r()*k);
   const part=pin=>{for(let tries=0;tries<60;tries++){const o=[0];let a=0;while(a<tot){const rem=tot-a,opts=[48,60,72,84,96].filter(v=>v<=rem&&(v===rem||rem-v>=48));if(!opts.length)break;a+=opts[ri(opts.length)];o.push(a)}
       if(a===tot&&(pin==null||o.includes(pin))&&(tries>40||tot<96||o.some((v,i)=>i&&v-o[i-1]!==48)))return o} /* (mostly not all one size) */return Array.from({length:t.n+1},(_,i)=>i*P)};
   // (the home town keeps a street at 2 blocks in each way: the spawn crossroads)
@@ -1230,17 +1230,18 @@ function townGrid(t,home,jit){const r=mulberry(rhash(t.x0,t.z0,71)),tot=t.n*P,ri
     if(!joined()){t.cut.delete(k);return false}for(const[i,j]of E)deg.set(dk(i,j),dg(i,j)+1);return true};
   // only streets inside the town lose stretches: its outer ring stays whole
   if(t.city)for(let j=0;j<nz;j++)if(nx>1&&r()<.55){const c=['v',1+ri(nx-1),j];if(tryCut(c))t.off.add('v'+c[1]+','+j)}
-  const cand=[];for(let i=1;i<nx;i++)for(let j=0;j<nz;j++)cand.push(['v',i,j]);for(let j=1;j<nz;j++)for(let i=0;i<nx;i++)cand.push(['h',j,i]);
+  // (layout 5: only streets along z lose stretches, so every block keeps its north and south streets and every lot has one to face)
+  const cand=[];for(let i=1;i<nx;i++)for(let j=0;j<nz;j++)cand.push(['v',i,j]);if(!faceSt)for(let j=1;j<nz;j++)for(let i=0;i<nx;i++)cand.push(['h',j,i]);
   for(let i=cand.length-1;i>0;i--){const j=ri(i+1);[cand[i],cand[j]]=[cand[j],cand[i]]}
   let want=Math.round(cand.length*(t.city?.12:.22));for(const c of cand){if(want<=0)break;if(tryCut(c))want--}
   if(!jit)return;
   // layout 4: every crossing (its centre, pj) moves off the plan a random distance in a random direction, up to 14 blocks (7 next to
-  // the narrowest blocks), and each street runs straight from crossing to crossing, so blocks are four-sided shapes with leaning sides. Crossings
+  // the narrowest blocks; layout 5: up to 24, 12 next to the narrowest, never more than half the gap to the next crossing less 12), and each street runs straight from crossing to crossing, so blocks are four-sided shapes with leaning sides. Crossings
   // on the town's edge only slide along it (so the roads out still meet it), its corners stay, and so does the home town's spawn
   // crossroads. seg: the street centre lines [x0,z0,x1,z1,kind,(street i/j)], kind 1 a street, 0 a stub
   // carrying the road out to the edge of the town's box
-  const gap=(A,k)=>Math.min(k>0?A[k]-A[k-1]:1e9,k<A.length-1?A[k+1]-A[k]:1e9);t.pj=[];
-  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){let dx=0,dz=0;const ex=i===0||i===nx,ez=j===0||j===nz,amp=Math.min(14,Math.max(7,(Math.min(gap(t.gx,i),gap(t.gz,j))-34)/2));
+  const gap=(A,k)=>Math.min(k>0?A[k]-A[k-1]:1e9,k<A.length-1?A[k+1]-A[k]:1e9),SPW=faceSt?5:4;t.pj=[];
+  for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){let dx=0,dz=0;const ex=i===0||i===nx,ez=j===0||j===nz,amp=(SPW>=5?Math.min(24,Math.max(12,(Math.min(gap(t.gx,i),gap(t.gz,j))-24)/2)):Math.min(14,Math.max(7,(Math.min(gap(t.gx,i),gap(t.gz,j))-34)/2)));
     if(!(home&&i===si&&j===sj)&&!(ex&&ez)){if(ex)dz=(r()*2-1)*amp;else if(ez)dx=(r()*2-1)*amp;else{const a=r()*Math.PI*2,l=r()*amp;dx=Math.cos(a)*l;dz=Math.sin(a)*l}}
     t.pj.push([t.gx[i]+6+dx,t.gz[j]+6+dz])}
   const Pt=(i,j)=>t.pj[j*(nx+1)+i];t.seg=[];
@@ -1263,6 +1264,24 @@ function gridMask(t){if(t._m)return t._m;const k=t.x0+','+t.z0+'|'+t.gx.join()+'
     if(GMC.size>64)GMC.clear();GMC.set(k,m)}return t._m=m}
 // the lots in a block between two streets (s0, s1 from the town's corner): one 30-block lot in from the sidewalk, or two (one against
 // each side) where there is room
+// build a lot (fn) and then turn it round to face south instead of north: every block in the lot's rectangle, and every door, window,
+// room, piece of furniture, bed, crate, spot and sign its builder recorded. Buildings are drawn with their front on the lot's north
+// side; a lot whose street is on its south side is built this way. (A half turn keeps doors running along x, as doors must.)
+function flipLot(lx,lz,SX,SZ,fn){const n0={};for(const k of SPEC_KEYS)n0[k]=SCRATCH[k].length;fn();
+  const A=2*lx+SX-1,Bz=2*lz+SZ-1,WX=(2*lx+SX)*VS,WZ=(2*lz+SZ)*VS,SW={[B.STPX]:B.STNX,[B.STNX]:B.STPX,[B.STPZ]:B.STNZ,[B.STNZ]:B.STPZ},sw=b=>SW[b]||b;
+  for(let y=1;y<H;y++)for(let z=lz;z<lz+SZ;z++)for(let x=lx;x<lx+SX;x++){const x2=A-x,z2=Bz-z;if(z>z2||(z===z2&&x>x2))continue;const a=get(x,y,z),b=get(x2,y,z2);
+    if(x===x2&&z===z2){if(SW[a])setv(x,y,z,sw(a));continue}if(a!==b||SW[a]){setv(x,y,z,sw(b));setv(x2,y,z2,sw(a))}}
+  const P2=(o,kx,kz)=>{o[kx]=WX-o[kx];o[kz]=WZ-o[kz]},rect=o=>{const a=o.x0,b=o.z0;o.x0=A-o.x1;o.x1=A-a;o.z0=Bz-o.z1;o.z1=Bz-b};
+  const from=k=>SCRATCH[k].slice(n0[k]);
+  for(const w of from('winSpecs')){if(w[3]){w[0]=A-(w[0]+3);w[2]=Bz-w[2]}else{w[0]=A-w[0];w[2]=Bz-(w[2]+3)}}
+  for(const d of from('doorSpecs')){d.x=A-(d.x+1);d.z=Bz-d.z;d.inward=-d.inward}
+  for(const h of from('homes')){rect(h);if(h.door)h.door=[A-(h.door[0]+1),Bz-h.door[1]];h.fz=-(h.fz||1)}
+  for(const r of from('paintRooms'))rect(r);
+  for(const f of from('furnSpecs')){P2(f,1,3);f[4]=(f[4]||0)+Math.PI}
+  for(const b of from('bedSpecs')){P2(b,0,2);b[3]=(b[3]||0)+Math.PI}
+  for(const k of['crateSpots','indoorSpots','sewerSpots'])for(const c of from(k))P2(c,0,2);
+  for(const c of from('carSpots')){P2(c,'x','z');c.yaw=(c.yaw||0)+Math.PI}
+  for(const g of from('signSpecs')){P2(g,'x','z');g.ry=(g.ry||0)+Math.PI}}
 function subLots(s0,s1){return s1-s0-18>=66?[s0+15,s1-33]:[s0+15]}
 // a town's middle crossing (the one the town's exits and teleports use)
 function townMid(t){if(t.pj){const nx=t.gx.length-1,nz=t.gz.length-1,p=townPt(t,Math.floor(nx/2),Math.floor(nz/2));return[t.x0+p[0]-6,t.z0+p[1]-6]}if(t.gx)return[t.x0+t.gx[Math.floor((t.gx.length-1)/2)],t.z0+t.gz[Math.floor((t.gz.length-1)/2)]];const k=Math.floor(t.n/2);return[t.x0+P*k,t.z0+P*k]}
@@ -1299,7 +1318,7 @@ function planRegion(rx,rz){const k=rkey(rx,rz),SP=WORLD.sp|0,ck=k+'#'+SP;let L=p
   else if(u<.84){const n=r()<.35?3:2,S=TSZ(n);mk(X0+EM+Math.floor(r()*(RS-2*EM-S)),Z0+EM+Math.floor(r()*(RS-2*EM-S)),n);
     if(n===2&&r()<.3){const S2=TSZ(2);for(let t=0;t<6;t++){const x=X0+EM+Math.floor(r()*(RS-2*EM-S2)),z=Z0+EM+Math.floor(r()*(RS-2*EM-S2));
       if(!L.some(o=>x<o.x1+GT&&x+S2>o.x0-GT&&z<o.z1+GT&&z+S2>o.z0-GT)){mk(x,z,2);break}}}}}
-  if(SP>=3)for(const t of L)if(!t.air)townGrid(t,rx===0&&rz===0,SP>=4);
+  if(SP>=3)for(const t of L)if(!t.air)townGrid(t,rx===0&&rz===0,SP>=4,SP>=5);
   planCache.set(ck,L);return L}
 // every region of the window plus a ring round it (layout 2: the window is WR regions wide, so a fixed 5 left its far edge with no
 // towns when it was built, which is why travelling east or south found only wilds and bases)
@@ -1608,16 +1627,21 @@ function* restOfRegion2Steps(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS
       lots.forEach((L,i)=>{if(inMg(i)!==1)return;const a=L[0]-t.x0,b=L[1]-t.z0;if(!busy(a,b,P+30,30)){tower.add(i);towK.add('v'+(L[2]+1)+','+L[3]);towK.add('v'+(L[2]+1)+','+L[3]+'|'+L[1]);took.push([a,b,P+30,30])}});
       const partner=L=>towK.has('v'+L[2]+','+L[3]+'|'+L[1]);
       lots.forEach((L,i)=>{if(tower.has(i)||(inMg(i)===2&&partner(L)))return;const a=L[0]-t.x0,b=L[1]-t.z0;
-        for(const S of[30,28,26,24])for(let r=0;r<=10;r++)for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){if(Math.max(Math.abs(dx),Math.abs(dz))!==r||fit[i])continue;
+        for(const S of[30,28,26,24])for(let r=0;r<=((WORLD.sp|0)>=5?14:10);r++)for(let dx=-r;dx<=r;dx++)for(let dz=-r;dz<=r;dz++){if(Math.max(Math.abs(dx),Math.abs(dz))!==r||fit[i])continue;
           if(!busy(a+dx,b+dz,S,S)){fit[i]=[t.x0+a+dx,t.z0+b+dz,S];took.push([a+dx,b+dz,S,S])}}})}
     const pick2=pickL.filter(i=>!inMg(i)&&(!fit||fit[i]&&fit[i][2]===30)),kindAt=new Map();kinds.forEach((k,i)=>{if(i<pick2.length)kindAt.set(pick2[i],k)});
-    for(let i=0;i<lots.length;i++){CITY=!!t.city;let[lx,lz]=lots[i],LS=30;const k=kindAt.get(i);let mgk=inMg(i);
+    for(let i=0;i<lots.length;i++){CITY=!!t.city;let[lx,lz]=lots[i],LS=30;const k=kindAt.get(i);let mgk=inMg(i);let SXo=30;
       if(fit){if(tower.has(i))mgk=1;else if(mgk===2&&towK.has('v'+lots[i][2]+','+lots[i][3]+'|'+lots[i][1]))continue;else{mgk=0;if(!fit[i]){for(let n=0;n<2;n++){const x=lx+RI(4,25),z=lz+RI(4,25);if(!isRoad(x,z)&&!isWalk(x,z)&&!get(x,G+2,z))tree(x,z)}yield;continue}[lx,lz,LS]=fit[i]}}
-      if(mgk===2)continue;if(mgk===1){officeTower(lx,lz,P+30,30);CITY=!!t.city;yield;continue}
-      if(k==='gas')gasStation(lx,lz,30);else if(k==='park')park(lx,lz,30);else if(k==='mall')mall(lx,lz,30);
+      if(mgk===2)continue;
+      // layout 5: the front goes on whichever side (north or south) the nearer street is
+      let south=false;if((WORLD.sp|0)>=5&&t.gx){const m=gridMask(t),Wd=t.x1-t.x0+1,a=Math.min(Wd-1,lx-t.x0+((mgk===1?P+30:LS)>>1)),dn=(()=>{for(let d=1;d<40;d++){const b=lz-t.z0-d;if(b<0)return 99;if(m[b*Wd+a]===1)return d}return 99})(),
+          ds=(()=>{for(let d=0;d<40;d++){const b=lz-t.z0+LS+d;if(b>t.z1-t.z0)return 99;if(m[b*Wd+a]===1)return d+1}return 99})();south=ds<dn}
+      const at=(SX,SZ,f)=>south?flipLot(lx,lz,SX,SZ,f):f();
+      if(mgk===1){at(P+30,30,()=>officeTower(lx,lz,P+30,30));CITY=!!t.city;yield;continue}
+      at(LS,LS,()=>{if(k==='gas')gasStation(lx,lz,30);else if(k==='park')park(lx,lz,30);else if(k==='mall')mall(lx,lz,30);
       else if(k)commercial(lx,lz,30,k);
       else if(rng()<(t.n>3?.88:.78)){building(lx,lz,LS);if(!CITY)yard(lx,lz,LS)}
-      else for(let n=0;n<22;n++){const x=lx+RI(0,LS-1),z=lz+RI(0,LS-1);if(rng()<.35)setv(x,G+2,z,chipOf(B.CONC,x,G+2,z));else rubbleAt(x,G+2,z,rng()<.5?B.CONC:B.BRICK)}
+      else for(let n=0;n<22;n++){const x=lx+RI(0,LS-1),z=lz+RI(0,LS-1);if(rng()<.35)setv(x,G+2,z,chipOf(B.CONC,x,G+2,z));else rubbleAt(x,G+2,z,rng()<.5?B.CONC:B.BRICK)}});
       yield}
     // where a stretch of street was left out (and no office tower stands across it): a strip of grass with a few trees
     if(t.pj)for(const c of t.cut){if(towK&&towK.has(c))continue;const v=c[0]==='v',[a,b]=c.slice(1).split(',').map(Number),A=v?townPt(t,a,b):townPt(t,b,a),Bp=v?townPt(t,a,b+1):townPt(t,b+1,a),L=Math.hypot(Bp[0]-A[0],Bp[1]-A[1]);
@@ -5949,9 +5973,9 @@ const SEASON_DAYS=3,SEASONS=['Spring','Summer','Autumn','Winter'];
 // winter) and from there the seasons turn every 3 in-game days like any world. The starting season (WORLD.sb) is saved with the world,
 // so reloading carries on where it was. With Real season off (developer mode only) a world starts in summer on day 1
 // sp: the world layout. 1: structures spaced further apart. 2: also towns in nearly every region, fewer military bases, and every region
-// of the window gets its towns. 3: also towns with streets laid out their own way (townGrid). 4: also their crossings moved off the plan, so streets lean. New worlds get the newest; a world keeps the layout it was made with,
+// of the window gets its towns. 3: also towns with streets laid out their own way (townGrid). 4: also their crossings moved off the plan, so streets lean. 5: also every building faces its street. New worlds get the newest; a world keeps the layout it was made with,
 // so its saved changes stay where they belong
-const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:4,genSp:4};
+const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:5,genSp:5};
 const realSeason=()=>{const m=new Date().getMonth();return m>=2&&m<=4?0:m>=5&&m<=7?1:m>=8&&m<=10?2:3};
 const seasonOf=d=>(WORLD.sb+Math.floor((d-1)/SEASON_DAYS))%4;
 const worldSeasonStart=()=>{WORLD.sb=WORLD.realSeason?realSeason():1};worldSeasonStart();
@@ -9354,7 +9378,7 @@ function npcSteer(n,tx,tz,brk,ty){if(ty!=null&&!MENU_SIM){const W=npcLadderWay(n
 function npcSteerOld(n,tx,tz){
   const own=n.bld,alt=n.raid&&n.raid.h;let b=own;if(own&&alt){if(bIn(own,n.pos.x,n.pos.z)===bIn(own,tx,tz))b=alt}else if(!own)b=alt;
   let gx=tx,gz=tz;const bDoor=b=>doorMap.get(dkey(b.door[0],b.g+1,b.door[1]));
-  if(b){const inN=bIn(b,n.pos.x,n.pos.z),inT=bIn(b,tx,tz),dx=(b.door[0]+1)*VS,din=(b.door[1]+2.2)*VS,dout=(b.door[1]-2.2)*VS;
+  if(b){const inN=bIn(b,n.pos.x,n.pos.z),inT=bIn(b,tx,tz),dx=(b.door[0]+1)*VS,din=(b.door[1]+.5+1.7*(b.fz||1))*VS,dout=(b.door[1]+.5-2.7*(b.fz||1))*VS;
     if(inN!==inT){const nearDoorLine=Math.abs(n.pos.x-dx)<.45;
       if(inN){gx=dx;gz=nearDoorLine?dout:din}else{gx=dx;gz=nearDoorLine?din:dout}
       const d=bDoor(b);if(d&&!d.open&&!d.gone&&Math.hypot(n.pos.x-dx,n.pos.z-(b.door[1]+.5)*VS)<2.2)toggleDoor(d,null)}
@@ -9430,7 +9454,7 @@ function npcDrive(v,n,dt){ // returns [thr,steer,brake] for an NPC-driven car
 // ---------------- house raids: a survivor picks a house nobody lives in, walks in through the front door and strips it
 function raidTarget(n){let best=null,bd=80;for(const Rg of regions.values()){if(!Rg.live||!Rg.spec)continue;for(const h of Rg.spec.homes){if(h===n.bld||h.raided||h.claimed||h.kind==='office'||h.kind==='mall')continue;
     const cx=(h.x0+h.x1+1)/2*VS,cz=(h.z0+h.z1+1)/2*VS,d=Math.hypot(cx-n.pos.x,cz-n.pos.z);if(d<bd&&Math.abs(h.g*VS-n.pos.y)<4){bd=d;best=h}}}return best}
-function raidTick(n,dt){const R_=n.raid,h=R_.h,cx=(h.door[0]+1)*VS,cz=(h.door[1]+2.6)*VS;R_.t+=dt;if(bIn(h,n.pos.x,n.pos.z))R_.inT=(R_.inT||0)+dt;
+function raidTick(n,dt){const R_=n.raid,h=R_.h,cx=(h.door[0]+1)*VS,cz=(h.door[1]+.5+2.1*(h.fz||1))*VS;R_.t+=dt;if(bIn(h,n.pos.x,n.pos.z))R_.inT=(R_.inT||0)+dt;
   if(R_.t>70){npcQuit(n,'raid','couldn\'t get into the house in time');n.raid=null;n.st='return';return[0,0,0]}
   const[wx,wz,d]=npcSteer(n,cx,cz);
   if(d<1.4||R_.search>0||R_.inT>5){R_.search=(R_.search||0)+dt;n.hammer=.3;
@@ -9459,12 +9483,12 @@ function campBuild(n,dt){if(MENU_SIM)return;if(n.bT>0){n.bT-=dt;n.hammer=.3;if(n
 function npcFortify(n){
   const b=n.bld;if(!b)return false;
   if(!b.holes){b.holes=[];for(let x=b.x0;x<=b.x1;x++)for(let z=b.z0;z<=b.z1;z++){if(!(x===b.x0||x===b.x1||z===b.z0||z===b.z1))continue;
-    if(z===b.door[1]&&x>=b.door[0]-1&&x<=b.door[0]+2||z===b.z1&&x>=b.x1-5&&x<=b.x1-2)continue;for(let y=b.g+1;y<=b.g+5;y++)b.holes.push([x,y,z])}}
+    if(z===b.door[1]&&x>=b.door[0]-1&&x<=b.door[0]+2||((b.fz||1)>0?z===b.z1&&x>=b.x1-5&&x<=b.x1-2:z===b.z0&&x>=b.x0+2&&x<=b.x0+5))continue;for(let y=b.g+1;y<=b.g+5;y++)b.holes.push([x,y,z])}}
   if(n.rec&&n.rec.wood==null)n.rec.wood=RI(2,8);
   if(b.holes.length&&n.rec&&n.rec.wood<=0){if(!n.chore&&!n.wr){npcQuit(n,'fortify','out of planks, going for wood');n.chore='wood';n.choreAt=0;npcSay(n,pick(["Out of planks. I'll get some wood.","Need wood to board that up."]),3)}return false} // (no wood: fetch some first)
   while(b.holes.length){const[x,y,z]=b.holes.pop();const v=get(x,y,z);if(v===0||v===B.GLASS&&false){setBlockSoon(x,y,z,B.PLANK);if(n.rec)n.rec.wood--;burst(new V3((x+.5)*VS,(y+.5)*VS,(z+.5)*VS),5,2,BRGB[B.PLANK],1);
     if(players.some(p=>p.pos.distanceTo(n.pos)<30))sNoise(.08,600,.3);return true}}
-  if(!b.trap){b.trap=1;const tx=(b.door[0]+1)*VS,tz=(b.door[1]-2.5)*VS,t={type:'spikes',name:'Spike trap',armed:true,cd:0,uses:8,gone:false};t.g=makeTrapMesh(t);t.g.position.set(tx,(b.g+1)*VS,tz);scene.add(t.g);t.pos=t.g.position;traps.push(t);return true}
+  if(!b.trap){b.trap=1;const tx=(b.door[0]+1)*VS,tz=(b.door[1]+.5-3*(b.fz||1))*VS,t={type:'spikes',name:'Spike trap',armed:true,cd:0,uses:8,gone:false};t.g=makeTrapMesh(t);t.g.position.set(tx,(b.g+1)*VS,tz);scene.add(t.g);t.pos=t.g.position;traps.push(t);return true}
   return false;
 }
 function stashFor(n){if(n.stash)return n.stash;if(n.bld){const o=npcs.find(m=>m!==n&&m.bld===n.bld&&m.stash);if(o)return n.stash=o.stash} // (one stash per household)
@@ -9614,7 +9638,7 @@ function npcTalkTick(n,dt,night,busy){n.callT=(n.callT||0)-dt;n.talkT=Math.max(0
   if(!npcFree(n)||!(MENU_SIM||players.some(p=>p.pos.distanceTo(n.pos)<35)))return;const m=npcBuddy(n,9);if(!m)return;if(n.rec&&m.rec&&n.rec.partner===m.name)npcConvo(LOVE_CHAT(n,m));else{const L=npcChat(n,m,night);npcConvo(L);npcFond(n,m);
     for(const q of L)if(q[2]==='wood'&&q[0]){q[0].choreAt=clockT+R(8,20)*1000;q[0].chore='wood'}}} // ("in a minute": a little later they go)
 // guarding: walk between a few spots outside the front door (inside it, for the unarmed), pausing to look around at each
-function guardPts(n){const b=n.bld;if(b){const dx=(b.door[0]+1)*VS;if(n.unarmed){const z=(b.door[1]+2.2)*VS;return[[dx,z],[dx+1.2,z+.6]]}const z=(b.door[1]-2.6)*VS;return[[dx,z],[dx-4,z-1],[dx+4,z-1]]}
+function guardPts(n){const b=n.bld;if(b){const dx=(b.door[0]+1)*VS;const f=b.fz||1;if(n.unarmed){const z=(b.door[1]+.5+1.7*f)*VS;return[[dx,z],[dx+1.2,z+.6*f]]}const z=(b.door[1]+.5-3.1*f)*VS;return[[dx,z],[dx-4,z-f],[dx+4,z-f]]}
   const h=n.home;return[[h.x+5,h.z],[h.x,h.z+5],[h.x-5,h.z],[h.x,h.z-5]]}
 // pointing a gun at someone: after half a second they feel threatened and say so; armed ones that keep getting a gun pointed at them fight back
 const _thV=new V3();
@@ -10343,7 +10367,7 @@ function npcRescue(n){const fx=vc(n.pos.x),fy=vc(n.pos.y+.05),fz=vc(n.pos.z);let
   if(best){n.pos.set((best[0]+.5)*VS,best[1]*VS+.02,(best[2]+.5)*VS);n.vel.set(0,0,0);n.path=null;n.pcache=null;n.sqz=0}}
 function npcDoorTick(n,dt){const b=n.bld;if(!b||n.kid)return null;const d=homeDoor(n);if(!d||!d.open||d.gone||famAtDoor(n,d))return null;if(!bIn(b,n.pos.x,n.pos.z))return null;
   n.drT=(n.drT||0)-dt;if(n.drT>0&&!n.closingDoor)return null;n.drT=3;
-  const c=d.cells[0],tx=(c[0]+.5)*VS,tz=(b.door[1]+2.2)*VS;if(!n.closingDoor){if(rng()<.35)npcSay(n,pick(["Who left the door open?","Door's open. Can't have that.","Shut that door..."]),2.5)}n.closingDoor=true;
+  const c=d.cells[0],tx=(c[0]+.5)*VS,tz=(b.door[1]+.5+1.7*(b.fz||1))*VS;if(!n.closingDoor){if(rng()<.35)npcSay(n,pick(["Who left the door open?","Door's open. Can't have that.","Shut that door..."]),2.5)}n.closingDoor=true;
   const r=npcSteer(n,tx,tz);if(r[2]>1.4)return[r[0],r[1],1.5];
   // shut it unless someone (or a car) is actually standing in the doorway; a car merely parked out front doesn't stop it
   const X=c[0],Z=c[2],inWay=e=>e&&e.pos&&Math.abs(e.pos.x-(X+1)*VS)<1.1&&Math.abs(e.pos.z-(Z+.5)*VS)<.7;
@@ -11574,7 +11598,7 @@ function withSeed(ns,then){if(genBusy){LS.wait=()=>withSeed(ns,then);return}cons
   genShow(0);setTimeout(()=>genRun(genAll(false,ns),()=>{setMsg('');cacheStats();btns.forEach(b=>b.disabled=false);then()}),40)}
 function readSeed(){const v=$('#seedIn').value.trim();if(!v)return seed;if(/^-?\d+$/.test(v))return +v|0;let h=2166136261;for(const c of v)h=Math.imul(h^c.charCodeAt(0),16777619);return h|0}
 let startRace=false,startNpcv=false;
-function play(n){try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=4;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
+function play(n){try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=5;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
 function play2(n){const ns=readSeed();try{localStorage.setItem('deadground-seed',String(ns))}catch(e){}withSeed(ns,()=>{loadingSave=false;startGame(n);try{slotTimeApply(WORLD.slot)}catch(e){}})}
 function loadState(st){WORLD.sp=st.sp|0;WORLD.npcv=!!st.npcv;WORLD.race=!!st.race;WORLD.range=st.range|0;withSeed(st.seed,()=>{lsSet(2,0,'Loading your save into the world…');loadingSave=true;startGame(st._pl||Math.max(1,st.p.length));applyState(st);
   // a second player the save doesn't have starts right beside the first
