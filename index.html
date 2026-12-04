@@ -123,6 +123,14 @@ button.chatX,button.chatX:hover:not(:disabled){width:32px;height:32px;min-height
 .chatList div{padding:3px 10px;font:20px/1.2 DGPixel,'VT323',monospace;color:var(--ink);border-left:3px solid var(--rust);margin:2px 6px}
 body.touch .chatList div{font-size:10px;line-height:13px}
 .phud.chatting .feed{visibility:hidden}
+.chatIn{display:flex;gap:6px;padding:6px;border-top:2px solid #000;flex:none}
+.chatTxt{flex:1;min-width:0;height:32px;padding:0 8px;margin:0;font:20px/1 DGPixel,'VT323',monospace;color:var(--ink);background:#14110d;border:0;border-radius:0;box-shadow:inset 0 0 0 2px #3a342a;outline:none;-webkit-appearance:none;appearance:none}
+.chatTxt::placeholder{color:#7d7462;opacity:1}
+.chatTxt:focus{box-shadow:inset 0 0 0 2px var(--olive)}
+.chatTxt.fn{color:#b9e07a;box-shadow:inset 0 0 0 2px #5f7a2a}
+button.chatFn,button.chatFn:hover:not(:disabled){flex:none;width:auto;height:32px;min-height:0;padding:0 8px;margin:0;border-radius:0;background:#2a2620;color:#a89d85;font:18px/1 DGPixel,'VT323',monospace;box-shadow:inset 0 0 0 2px #3a342a}
+button.chatFn.on,button.chatFn.on:hover:not(:disabled){background:#4d6420;color:#efffc9;box-shadow:inset 0 0 0 2px #86a83c}
+body.touch .chatTxt{height:26px;font-size:12px}body.touch button.chatFn{height:26px;font-size:11px;padding:0 6px}
 /* the chat log of alerts, top left (under the coordinates on a computer; under the hotbar in portrait on phones) */
 html body .phud .feed{left:calc(8px + env(safe-area-inset-left))!important;right:auto!important;bottom:auto!important;top:64px!important;width:min(360px,44%)!important;max-height:none!important;overflow:hidden;align-items:flex-start!important;justify-content:flex-start!important;gap:2px!important}
 html body .phud .feed div{animation:none!important;opacity:1;transition:opacity 1.5s;max-width:100%;box-sizing:border-box;border-left:3px solid var(--rust);background:rgba(0,0,0,.6);padding:3px 8px}
@@ -5542,7 +5550,7 @@ function makePlayer(i){
 function makeHud(p){
   const el=document.createElement('div');el.className='phud';
   el.innerHTML=`<div class="hurt"></div><div class="cross"></div><div class="prompt"></div>
-  <div class="inv"></div><div class="feed"></div><div class="chatBox hidden" role="log" aria-label="Chat"><div class="chatHead">Chat<button type="button" class="chatX" aria-label="Close chat" title="Close"></button></div><div class="chatList"></div></div>
+  <div class="inv"></div><div class="feed"></div><div class="chatBox hidden" role="log" aria-label="Chat"><div class="chatHead">Chat<button type="button" class="chatX" aria-label="Close chat" title="Close"></button></div><div class="chatList"></div><form class="chatIn" autocomplete="off"><button type="button" class="chatFn" aria-pressed="false" title="Function: send your message as a function (type help for the list)">f(x)</button><input class="chatTxt" type="text" maxlength="200" placeholder="Send a message!" aria-label="Send a message" spellcheck="false" enterkeyhint="send"></form></div>
   <div class="stats"><div class="bar ar"><i></i><span>ARMOR</span></div><div class="bar hp"><i></i><span>HEALTH</span></div><div class="bar fd"><i></i><span>FOOD</span></div><div class="bar st"><i></i><span>STAMINA</span></div><div class="bar tp"><i></i><span>WARMTH</span></div><div class="bar wt"><i></i><span>WATER</span></div><div class="cond"></div></div>
   <div class="hot">${Array.from({length:HOTN},(_,k)=>`<div class="slot"><i class="k">${HOTLAB[k]}</i><img class="pi" alt=""><b></b><span></span></div>`).join('')}<div class="slot bagslot" title="Bag"><img class="pi" alt="" src="${tbIcon('bag')}"><b>Bag</b><span></span></div><div class="hotName" aria-live="polite"></div></div>
   <div class="veh hidden"><h3></h3><div class="bar fd"><i></i><span>FUEL</span></div><div class="bar hp"><i></i><span>CONDITION</span></div><div class="vs" style="margin-top:6px"></div></div>
@@ -5562,7 +5570,47 @@ function chatAdd(q,t){const L=q.chatLog||(q.chatLog=[]),last=L[L.length-1];if(la
 function chatRender(q){const box=q.hud.el.querySelector('.chatList');if(!box)return;const atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<30;
   box.innerHTML='';for(const m of q.chatLog||[]){const d=document.createElement('div');d.textContent=m.n>1?m.t+' ×'+m.n:m.t;box.appendChild(d)}
   if(!(q.chatLog||[]).length){const d=document.createElement('div');d.className='note';d.textContent='Nothing yet';box.appendChild(d)}if(atEnd||!q._chatSeen){box.scrollTop=box.scrollHeight;q._chatSeen=true}}
-function chatToggle(q,on){q.chatOpen=on==null?!q.chatOpen:on;const el=q.hud.el,cb=el.querySelector('.chatBox');cb.classList.toggle('hidden',!q.chatOpen);el.classList.toggle('chatting',q.chatOpen);q._chatSeen=false;if(q.chatOpen)chatRender(q);
+// the message box under the chat: Enter (or the chat button) opens it, Enter sends, Enter on an empty box or Escape closes it. The f(x)
+// button beside it turns what you send into a function: a command the game runs (help lists them) instead of a message
+let chatTyping=false;
+function chatWire(q){const cb=q.hud.el.querySelector('.chatBox');if(!cb||cb._w)return;cb._w=1;const f=cb.querySelector('.chatIn'),t=f.querySelector('.chatTxt'),fb=f.querySelector('.chatFn');
+  const setFn=on=>{q.chatFn=on;fb.classList.toggle('on',on);fb.setAttribute('aria-pressed',on?'true':'false');t.classList.toggle('fn',on)};
+  const shut=()=>{chatToggle(q,false);if(running&&!isTouch&&!menuP)lock()};
+  fb.onclick=e=>{e.preventDefault();setFn(!q.chatFn);t.focus()};f.onsubmit=e=>e.preventDefault();
+  t.addEventListener('focus',()=>{chatTyping=true;for(const k in keys)keys[k]=false;pressed.clear()});t.addEventListener('blur',()=>{chatTyping=false});
+  for(const ev of['keydown','keyup','keypress'])t.addEventListener(ev,e=>{e.stopPropagation();if(ev!=='keydown')return;
+    if(e.key==='Escape'){e.preventDefault();shut()}
+    else if(e.key==='Enter'){e.preventDefault();const m=t.value.trim();t.value='';if(m){try{chatSend(q,m)}catch(err){console.warn(err);msg(q,'That function failed: '+err.message)}}else shut()}});
+  for(const ev of['pointerdown','mousedown','touchstart','click','wheel'])f.addEventListener(ev,e=>e.stopPropagation(),{passive:true})}
+function chatSend(p,m){if(p.chatFn){chatAdd(p,'f(x) '+m);chatFunc(p,m);return}
+  const who=players.length>1?`Player ${p.i+1}`:'You';for(const q of players)chatAdd(q,`${who}: ${m}`)}
+// the functions: the first word picks one, the rest are its arguments ("time 18", "give bandage 5", "tp town"); a leading / and
+// brackets are fine too ("/heal", "spawn(zombie, 3)")
+function chatFunc(p,m){const w=m.trim().replace(/^\/+/,'').split(/[\s(),]+/).filter(Boolean),c=(w[0]||'').toLowerCase(),a=w.slice(1).map(x=>x.toLowerCase()),out=t=>msg(p,t),n=(x,d,hi)=>{const v=Math.floor(+x);return v>0?Math.min(v,hi):d};
+  const HELP='help · heal · time [day|night|noon|midnight|0-23] · weather [clear|rain|storm|fog|snow|acid|natural] · spawn [zombie|car|npc] [count] · clear · tp [town|random|crossroads|bed|base|x z] · give [item] [count] · god · freeze · creative · survival · or the name of any button on the developer menu Functions tab';
+  if(!c||c==='help'||c==='functions'){out('Functions: '+HELP);return}
+  if(c==='heal'){devCmd('heal',p);return}
+  if(c==='time'){if(!a.length){devCmd('time',p);return}const NM={dawn:5,morning:8,day:9,noon:12,afternoon:15,dusk:19,evening:20,night:22,midnight:0};const h=a[0] in NM?NM[a[0]]:+a[0];
+    if(!(h>=0&&h<24)){out('time needs an hour 0-23 or day, night, noon, midnight, dawn or dusk');return}tDay=(((h-6)%24)+24)%24/24;try{updSky()}catch(e){}out(`Time set to ${String(Math.floor(h)).padStart(2,'0')}:00`);return}
+  if(c==='weather'){const L=['clear','rain','storm','fog','snow','acid'],v=a[0]||'';if(v&&v!=='natural'&&!L.includes(v)){out('weather: '+L.join(', ')+' or natural');return}
+    WX.lock=v&&v!=='natural'?v:null;if(WX.lock&&WX.lock!=='clear')WX.type=WX.lock;if(!WX.lock)WX.t=0;out('Weather: '+(WX.lock||'natural'));return}
+  if(c==='spawn'||c==='summon'){const k=(a[0]||'zombie').replace(/s$/,''),cnt=n(a[1],1,k==='zombie'?20:5),cmd=k==='zombie'||k==='zed'?'zed':k==='car'||k==='vehicle'?'car':k==='npc'||k==='survivor'?'npc':null;
+    if(!cmd){out('spawn: zombie, car or npc');return}for(let i=0;i<cnt;i++)devCmd(cmd,p);return}
+  if(c==='clear'||c==='kill'){devCmd('clear',p);return}
+  if(c==='god'||c==='freeze'){devCmd(c,p);return}
+  if(c==='creative'||c==='survival'){p.creative=c==='creative';p.fly=false;out(p.creative?'Creative mode':'Survival mode');return}
+  if(c==='tp'||c==='teleport'){if(a[0]==='base'){devCmd('base',p);return}
+    if(a.length>=2&&isFinite(+a[0])&&isFinite(+a[1])){const x=+a[0],z=+a[1];teleport(p,new V3(x,(G+1)*VS,z));return}
+    const T=tpTargets(p),want={town:'Nearest town',random:'Random town',crossroads:'Crossroads',home:'Crossroads',spawn:'Crossroads',bed:'Your bed'}[a[0]||'town'],t=T.find(e=>e[0]===want);
+    if(!t){out('tp: town, random, crossroads, bed, base, or x z in metres');return}teleport(p,t[1]());return}
+  if(c==='give'){const q=(a[0]||'').replace(/[_-]/g,''),cnt=n(a[1],1,999),key=Object.keys(LABEL).find(k=>k.toLowerCase()===q||String(LABEL[k]).toLowerCase().replace(/[^a-z0-9]/g,'')===q);
+    if(!key){out('give: no item called "'+(a[0]||'')+'"');return}p.inv[key]=(p.inv[key]|0)+cnt;out(`Gave ${cnt} ${LABEL[key]}`);try{p.hud.dirty=true}catch(e){}return}
+  // anything else: a button of the same name on the developer menu's Functions tab ("flip my car over", "make it night")
+  {const nm=x=>String(x).toLowerCase().replace(/[^a-z0-9]+/g,' ').trim(),want=nm(m),bs=[...document.querySelectorAll('#dpTabFn button')].filter(b=>!b.disabled&&nm(b.textContent));
+    const b=bs.find(b=>nm(b.textContent)===want)||(want.length>=4?bs.find(b=>nm(b.textContent).startsWith(want)):null);if(b){out('Running: '+b.textContent.trim());b.click();return}}
+  out(`There is no function called "${c}". Type help for the list.`)}
+function chatToggle(q,on){q.chatOpen=on==null?!q.chatOpen:on;const el=q.hud.el,cb=el.querySelector('.chatBox');chatWire(q);
+  {const t=cb.querySelector('.chatTxt');if(q.chatOpen&&!isTouch&&q.i===0){if(document.pointerLockElement)document.exitPointerLock();setTimeout(()=>t.focus(),0)}else if(!q.chatOpen&&document.activeElement===t)t.blur()}cb.classList.toggle('hidden',!q.chatOpen);el.classList.toggle('chatting',q.chatOpen);q._chatSeen=false;if(q.chatOpen)chatRender(q);
   const tb=document.querySelector('#touch .tb[data-b=talk]');if(tb&&q.i===0)tb.classList.toggle('on',q.chatOpen);const x=cb.querySelector('.chatX');if(x&&!x.onclick)x.onclick=()=>chatToggle(q,false)}
 // alerts go to a chat log in the top left: the last 6 stay, newest at the bottom; each is bright for 10 s, then dims (still readable).
 // The same message again just counts up (×2, ×3) instead of filling the log
@@ -5970,7 +6018,7 @@ function emotePose(b,i,t){const S=Math.sin,A=b.armL.rotation,Rr=b.armR.rotation,
   return{y,spin}}
 document.addEventListener('pointerlockchange',()=>{const l=document.pointerLockElement===canvas;
   if(l){wasLocked=true;if(paused&&!$('#pause').classList.contains('hidden')){paused=false;$('#pause').classList.add('hidden')}}
-  else{pauseUnlockT=performance.now();if(wasLocked&&running&&!LS.on&&!menuP&&!emoOpen&&!cpalOpen&&!mapOpen&&!devOpen&&$('#setDlg').classList.contains('hidden')&&$('#talk').classList.contains('hidden')&&$('#cook').classList.contains('hidden')&&$('#npcOrd').classList.contains('hidden')){paused=true;renderPause();$('#pRspAsk').classList.add('hidden');$('#pBtns').classList.remove('hidden');$('#pause').classList.remove('hidden')}}});
+  else{pauseUnlockT=performance.now();if(wasLocked&&running&&!chatTyping&&!(players[0]&&players[0].chatOpen)&&!LS.on&&!menuP&&!emoOpen&&!cpalOpen&&!mapOpen&&!devOpen&&$('#setDlg').classList.contains('hidden')&&$('#talk').classList.contains('hidden')&&$('#cook').classList.contains('hidden')&&$('#npcOrd').classList.contains('hidden')){paused=true;renderPause();$('#pRspAsk').classList.add('hidden');$('#pBtns').classList.remove('hidden');$('#pause').classList.remove('hidden')}}});
 const k=c=>keys[c]?1:0,pr=c=>pressed.has(c);
 const gpPrev=[[],[]];
 function gpRead(slot,inp){
@@ -7529,6 +7577,7 @@ $('#pRspYes').onclick=()=>{pRspAsk(false);const p=players[0];if(p)unstick(p);pau
 $('#pSet').onclick=()=>{gmSync();$('#pause').classList.add('hidden');$('#setDlg').classList.remove('hidden')};
 $('#setBack').onclick=()=>{$('#setDlg').classList.add('hidden');$('#pause').classList.remove('hidden')};
 addEventListener('keydown',e=>{if(e.code!=='Escape'||e.repeat||!running||LS.on)return;
+  if(e.target&&e.target.classList&&e.target.classList.contains('chatTxt'))return; // (typing in the chat: Esc closes the chat, not the game)
   if(!$('#setDlg').classList.contains('hidden')){e.preventDefault();e.stopImmediatePropagation();$('#setBack').click();return}
   if(!$('#pause').classList.contains('hidden')){e.preventDefault();e.stopImmediatePropagation();if(!$('#pRspAsk').classList.contains('hidden'))$('#pRspNo').click();else pauseClose();return}
   // anything else open takes the Esc first (the inventory menu, map, cooking, talking, emotes, the developer panel...)
