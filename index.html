@@ -1215,7 +1215,7 @@ function townDist(x,z){let m=1e9;for(const t of towns){const dx=Math.max(t.x0-4-
 // crossings are left out, so blocks join into long, L and T shapes and streets end at T-junctions; every crossing can still be reached.
 // gx/gz: where each street starts across x/z (from the town's corner, 12 wide). cut: the stretches left out, 'v'+street+','+stretch
 // for a street running along z, 'h'+... along x. off: in a city, the cuts an office tower is built across. All from the town's own hash
-function townGrid(t,home,jit,faceSt){const r=mulberry(rhash(t.x0,t.z0,71)),tot=t.n*P,ri=k=>Math.floor(r()*k);
+function townGrid(t,home,jit,faceSt,sq,ext){const r=mulberry(rhash(t.x0,t.z0,71)),tot=t.n*P,ri=k=>Math.floor(r()*k);
   const part=pin=>{for(let tries=0;tries<60;tries++){const o=[0];let a=0;while(a<tot){const rem=tot-a,opts=[48,60,72,84,96].filter(v=>v<=rem&&(v===rem||rem-v>=48));if(!opts.length)break;a+=opts[ri(opts.length)];o.push(a)}
       if(a===tot&&(pin==null||o.includes(pin))&&(tries>40||tot<96||o.some((v,i)=>i&&v-o[i-1]!==48)))return o} /* (mostly not all one size) */return Array.from({length:t.n+1},(_,i)=>i*P)};
   // (the home town keeps a street at 2 blocks in each way: the spawn crossroads)
@@ -1245,10 +1245,40 @@ function townGrid(t,home,jit,faceSt){const r=mulberry(rhash(t.x0,t.z0,71)),tot=t
     if(!(home&&i===si&&j===sj)&&!(ex&&ez)){if(ex)dz=(r()*2-1)*amp;else if(ez)dx=(r()*2-1)*amp;else{const a=r()*Math.PI*2,l=r()*amp;dx=Math.cos(a)*l;dz=Math.sin(a)*l}}
     t.pj.push([t.gx[i]+6+dx,t.gz[j]+6+dz])}
   const Pt=(i,j)=>t.pj[j*(nx+1)+i];t.seg=[];
+  if(sq){
+    // layout 6: each inner street (crossing to crossing) bends: a sideways offset made of two waves (a main one of half a bend to 2.5
+    // bends along the street, and a smaller, quicker one), each street with its own strength (some nearly straight), size and phase,
+    // tapered to nothing at both crossings so they stay put, then smoothed twice. Up to 10 blocks off the straight line (less between
+    // narrow blocks). The town's outer streets stay straight. st: the streets as lines of points; seg: their pieces
+    t.st=[];const SK={};const mk=(a,b,edge,g,key)=>{const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),nx_=-dz/L,nz_=dx/L;let pts;
+      if(edge||L<24)pts=[a.slice(),b.slice()];
+      else{const amp=Math.min(10,Math.max(3,(g-30)/3)),A=amp*(.25+.75*r()),f1=[.5,1,1.5,2,2.5][ri(5)],f2=3+ri(4),w2=r()*.4,p1=r()*6.283,p2=r()*6.283,n=Math.max(4,Math.round(L/4));pts=[];
+        for(let k=0;k<=n;k++){const u=k/n,o=A*Math.sin(Math.PI*u)*(Math.sin(6.283*f1*u+p1)*(1-w2)+Math.sin(6.283*f2*u+p2)*w2);pts.push([a[0]+dx*u+nx_*o,a[1]+dz*u+nz_*o])}
+        for(let pass=0;pass<2;pass++){const q=pts.map(v=>v.slice());for(let k=1;k<pts.length-1;k++){q[k][0]=(pts[k-1][0]+2*pts[k][0]+pts[k+1][0])/4;q[k][1]=(pts[k-1][1]+2*pts[k][1]+pts[k+1][1])/4}pts=q}}
+      t.st.push({p:pts});SK[key]=pts;for(let k=0;k+1<pts.length;k++)t.seg.push([pts[k][0],pts[k][1],pts[k+1][0],pts[k+1][1],1])};
+    for(let i=0;i<=nx;i++)for(let j=0;j<nz;j++)if(!t.cut.has('v'+i+','+j))mk(Pt(i,j),Pt(i,j+1),i===0||i===nx,gap(t.gx,i),'v'+i+','+j);
+    for(let j=0;j<=nz;j++)for(let i=0;i<nx;i++)if(!t.cut.has('h'+j+','+i))mk(Pt(i,j),Pt(i+1,j),j===0||j===nz,gap(t.gz,j),'h'+j+','+i);
+    if(ext){
+      // layout 7: blocks with 3 and 5 corners. A block (with all four sides still street) sometimes gets a short street across one
+      // corner, from a point on one side to a point on the other (both 26 to 44 blocks from the corner, on the streets' actual lines):
+      // the block then has 5 corners and the corner cut off is a little 3-cornered island. A big block sometimes (about 1 in 3) gets a
+      // street straight across from corner to corner instead, making two 3-cornered blocks
+      const add=(a,b)=>{const P=[a.slice(),b.slice()];t.st.push({p:P});t.seg.push([a[0],a[1],b[0],b[1],1])};
+      const on=(key,fromStart,d)=>{const P=SK[key];if(!P)return null;const L=stLen(P),q=stAt(P,fromStart?d:L-d);return[q[0],q[1]]};
+      for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const S4=['v'+i+','+j,'v'+(i+1)+','+j,'h'+j+','+i,'h'+(j+1)+','+i];if(S4.some(k=>!SK[k]))continue;
+        const w=t.gx[i+1]-t.gx[i],d=t.gz[j+1]-t.gz[j],u=r();
+        if(u<.3&&w>=72&&d>=72){if(r()<.5)add(Pt(i,j),Pt(i+1,j+1));else add(Pt(i+1,j),Pt(i,j+1))}
+        else if(u<.7&&w>=60&&d>=60){const c=ri(4),mx=Math.min(44,Math.floor(Math.min(w,d)/2)-4),da=26+ri(Math.max(1,mx-25)),db=26+ri(Math.max(1,mx-25));
+          // corner 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right: the street along x at that edge, and the one along z
+          const hk=c<2?'h'+j+','+i:'h'+(j+1)+','+i,vk=c%2?'v'+(i+1)+','+j:'v'+i+','+j,a=on(hk,c%2===0,da),b=on(vk,c<2,db);if(a&&b)add(a,b)}}}}
+  else{
   for(let i=0;i<=nx;i++)for(let j=0;j<nz;j++)if(!t.cut.has('v'+i+','+j)){const a=Pt(i,j),b=Pt(i,j+1);t.seg.push([a[0],a[1],b[0],b[1],1])}
-  for(let j=0;j<=nz;j++)for(let i=0;i<nx;i++)if(!t.cut.has('h'+j+','+i)){const a=Pt(i,j),b=Pt(i+1,j);t.seg.push([a[0],a[1],b[0],b[1],1])}
+  for(let j=0;j<=nz;j++)for(let i=0;i<nx;i++)if(!t.cut.has('h'+j+','+i)){const a=Pt(i,j),b=Pt(i+1,j);t.seg.push([a[0],a[1],b[0],b[1],1])}}
   for(let j=0;j<=nz;j++){const a=Pt(0,j),b=Pt(nx,j);t.seg.push([a[0],a[1],a[0]-14,a[1],0],[b[0],b[1],b[0]+14,b[1],0])}
   for(let i=0;i<=nx;i++){const a=Pt(i,0),b=Pt(i,nz);t.seg.push([a[0],a[1],a[0],a[1]-14,0],[b[0],b[1],b[0],b[1]+14,0])}}
+// a point along a street's line of points, at distance d from its start: [x,z,ux,uz] (ux,uz the way it runs there); stLen its length
+function stLen(P){let L=0;for(let k=0;k+1<P.length;k++)L+=Math.hypot(P[k+1][0]-P[k][0],P[k+1][1]-P[k][1]);return L}
+function stAt(P,d){for(let k=0;k+1<P.length;k++){const dx=P[k+1][0]-P[k][0],dz=P[k+1][1]-P[k][1],l=Math.hypot(dx,dz);if(d<=l||k+2===P.length){const f=l?Math.max(0,Math.min(1,d/l)):0;return[P[k][0]+dx*f,P[k][1]+dz*f,dx/(l||1),dz/(l||1)]}d-=l}return[P[0][0],P[0][1],1,0]}
 // a crossing's centre (from the town's corner) in a layout-4 town
 function townPt(t,i,j){return t.pj[j*t.gx.length+i]}
 // a town's road (1) and sidewalk (2) cells, worked out once: sidewalks are every cell within 3 of a road
@@ -1258,7 +1288,10 @@ function gridRoad(t,a,b){if(t.seg){const x=a+.5,z=b+.5;for(const s of t.seg){con
   if(vi<0&&hj<0)return false;if(vi>=0&&hj>=0)return true;
   if(vi>=0){let j=0;while(j<Z.length-1&&b>=Z[j+1])j++;return!t.cut.has('v'+vi+','+j)}let i=0;while(i<X.length-1&&a>=X[i+1])i++;return!t.cut.has('h'+hj+','+i)}
 function gridMask(t){if(t._m)return t._m;const k=t.x0+','+t.z0+'|'+t.gx.join()+'|'+t.gz.join()+'|'+[...t.cut].join()+'|'+(t.seg?t.seg.map(q=>q[0].toFixed(2)+':'+q[1].toFixed(2)+':'+q[2].toFixed(2)+':'+q[3].toFixed(2)).join(';'):'');let m=GMC.get(k);
-  if(!m){const w=t.x1-t.x0+1,h=t.z1-t.z0+1;m=new Uint8Array(w*h);for(let b=0;b<h;b++)for(let a=0;a<w;a++)if(gridRoad(t,a,b))m[b*w+a]=1;
+  if(!m){const w=t.x1-t.x0+1,h=t.z1-t.z0+1;m=new Uint8Array(w*h);
+    if(t.seg)for(const s of t.seg){const dx=s[2]-s[0],dz=s[3]-s[1],L2=dx*dx+dz*dz,a0=Math.max(0,Math.floor(Math.min(s[0],s[2])-7)),a1=Math.min(w-1,Math.ceil(Math.max(s[0],s[2])+7)),b0=Math.max(0,Math.floor(Math.min(s[1],s[3])-7)),b1=Math.min(h-1,Math.ceil(Math.max(s[1],s[3])+7));
+      for(let b=b0;b<=b1;b++)for(let a=a0;a<=a1;a++){if(m[b*w+a])continue;const x=a+.5,z=b+.5;let u=L2?((x-s[0])*dx+(z-s[1])*dz)/L2:0;u=u<0?0:u>1?1:u;const ex=s[0]+dx*u-x,ez=s[1]+dz*u-z;if(ex*ex+ez*ez<36)m[b*w+a]=1}}
+    else for(let b=0;b<h;b++)for(let a=0;a<w;a++)if(gridRoad(t,a,b))m[b*w+a]=1;
     const rw=new Uint8Array(w*h);for(let b=0;b<h;b++)for(let a=0;a<w;a++){for(let d=-3;d<=3;d++){const q=a+d;if(q>=0&&q<w&&m[b*w+q]===1){rw[b*w+a]=1;break}}}
     for(let b=0;b<h;b++)for(let a=0;a<w;a++){if(m[b*w+a])continue;for(let e=-3;e<=3;e++){const q=b+e;if(q>=0&&q<h&&rw[q*w+a]){m[b*w+a]=2;break}}}
     if(GMC.size>64)GMC.clear();GMC.set(k,m)}return t._m=m}
@@ -1318,7 +1351,7 @@ function planRegion(rx,rz){const k=rkey(rx,rz),SP=WORLD.sp|0,ck=k+'#'+SP;let L=p
   else if(u<.84){const n=r()<.35?3:2,S=TSZ(n);mk(X0+EM+Math.floor(r()*(RS-2*EM-S)),Z0+EM+Math.floor(r()*(RS-2*EM-S)),n);
     if(n===2&&r()<.3){const S2=TSZ(2);for(let t=0;t<6;t++){const x=X0+EM+Math.floor(r()*(RS-2*EM-S2)),z=Z0+EM+Math.floor(r()*(RS-2*EM-S2));
       if(!L.some(o=>x<o.x1+GT&&x+S2>o.x0-GT&&z<o.z1+GT&&z+S2>o.z0-GT)){mk(x,z,2);break}}}}}
-  if(SP>=3)for(const t of L)if(!t.air)townGrid(t,rx===0&&rz===0,SP>=4,SP>=5);
+  if(SP>=3)for(const t of L)if(!t.air)townGrid(t,rx===0&&rz===0,SP>=4,SP>=5,SP>=6,SP>=7);
   planCache.set(ck,L);return L}
 // every region of the window plus a ring round it (layout 2: the window is WR regions wide, so a fixed 5 left its far edge with no
 // towns when it was built, which is why travelling east or south found only wilds and bases)
@@ -1668,7 +1701,9 @@ function* restOfRegion2Steps(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS
   for(const T of mine)if(!T.air)for(let i=0,tries=0;i<(T.city?T.n*9:T.n*3)+1&&tries<(T.city?400:120);tries++){
     const vt=pickVType(),vL=VT[vt].L;
     const alongZ=rng()<.5,k=RI(0,T.n),ln=rng()<.5?3:9,sx_=T.gx?T.gx[k%T.gx.length]:P*k,sz_=T.gx?T.gz[k%T.gz.length]:P*k,x=alongZ?(T.x0+sx_+ln)*VS:R((T.x0+8)*VS,(T.x1-8)*VS),z=alongZ?R((T.z0+8)*VS,(T.z1-8)*VS):(T.z0+sz_+ln)*VS;
-    let cx_=x,cz_=z,cy_=(alongZ?0:Math.PI/2);if(T.seg){const S_=T.seg.filter(q=>q[4]),q=S_[Math.floor(rng()*S_.length)],dx=q[2]-q[0],dz=q[3]-q[1],L=Math.hypot(dx,dz),f=(8+rng()*Math.max(1,L-16))/L,o=(ln-6)/L;
+    let cx_=x,cz_=z,cy_=(alongZ?0:Math.PI/2);if(T.st){const S_=T.st[Math.floor(rng()*T.st.length)].p,L=stLen(S_),q=stAt(S_,8+rng()*Math.max(1,L-16)),o=ln-6;
+      cx_=(T.x0+q[0]-q[3]*o)*VS;cz_=(T.z0+q[1]+q[2]*o)*VS;cy_=Math.atan2(q[2],q[3])}
+    else if(T.seg){const S_=T.seg.filter(q=>q[4]),q=S_[Math.floor(rng()*S_.length)],dx=q[2]-q[0],dz=q[3]-q[1],L=Math.hypot(dx,dz),f=(8+rng()*Math.max(1,L-16))/L,o=(ln-6)/L;
       cx_=(T.x0+q[0]+dx*f-dz*o)*VS;cz_=(T.z0+q[1]+dz*f+dx*o)*VS;cy_=Math.atan2(dx,dz)} // (on a lane, along the street)
     if(carSpots.some(c=>Math.hypot(c.x-cx_,c.z-cz_)<(vL+(VT[c.type]||VT.car).L)/2+2))continue;
     if(Math.hypot(cx_-spawn.x,cz_-spawn.z)<5||!isRoad(Math.floor(cx_/VS),Math.floor(cz_/VS)))continue;
@@ -1764,6 +1799,7 @@ function roadDecor(T){if(T.air)return;const y=(G+1)*VS,ys=(G+2)*VS,n=Math.round(
     sx=i=>GX?GX[i]:i*P,sz=j=>GX?T.gz[j]:j*P,cv=(i,j)=>GX?T.cut.has('v'+i+','+j):!!(T.mg&&T.mg.has(i+','+j)),ch=(j,i)=>GX?T.cut.has('h'+j+','+i):false;
   const nmX=[],nmZ=[];const pool=shuf(STREETS.slice());for(let i=0;i<=Math.max(nx,nz);i++){nmX.push(pool[i%pool.length]+' ST');nmZ.push(pool[(i+n+1)%pool.length]+' AVE')}
   const add=sp=>furnSpecs.push(sp);
+  if(T.st){stDecor(T,add,nmX,nmZ,y,ys,big);return}
   if(T.pj){segDecor(T,add,nmX,nmZ,y,ys,big);return}
   for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){const ix=T.x0+sx(i),iz=T.z0+sz(j);
     // segments leaving this intersection toward +z (on the x-road) and toward +x (on the z-road)
@@ -1781,6 +1817,21 @@ function roadDecor(T){if(T.air)return;const y=(G+1)*VS,ys=(G+2)*VS,n=Math.round(
     for(const[sx,sz,yaw]of appr){const vx=sx<0?ix-2:ix+13,vz=sz<0?iz-2:iz+13;if(vx<T.x0||vz<T.z0||vx>T.x1||vz>T.z1)continue;
       const along=Math.abs(Math.sin(yaw))<.5;
       add([kind,(vx+.5)*VS,ys,(vz+.5)*VS,yaw,{lit:along?lit:2-lit,names:first?[nmX[i],nmZ[j]]:null}]);first=false}}}
+// a layout-6 town's street markings: the lane line in pieces following the street's bends (stopping short of the crossings the way
+// straight ones do), a crossing at each end, signs beside the street facing its traffic; crossing controls as in layout 4
+function stDecor(T,add,nmX,nmZ,y,ys,big){const X0=T.x0,Z0=T.z0,road=(x,z)=>x>=X0&&z>=Z0&&x<=T.x1&&z<=T.z1&&gridMask(T)[(z-Z0)*(T.x1-X0+1)+(x-X0)]===1;
+  for(const S of T.st){const P=S.p,Ls=stLen(P);if(Ls<20)continue;let acc=0;
+    for(let k=0;k+1<P.length;k++){const dx=P[k+1][0]-P[k][0],dz=P[k+1][1]-P[k][1],l=Math.hypot(dx,dz),s0=Math.max(acc,16.8),s1=Math.min(acc+l,Ls-16.8);acc+=l;if(s1-s0<.6)continue;
+      const a=stAt(P,s0),b=stAt(P,s1),yaw=Math.atan2(dx,dz);add(['lane',(X0+(a[0]+b[0])/2)*VS,y,(Z0+(a[1]+b[1])/2)*VS,yaw,{L:(s1-s0)*VS}])}
+    const c0=stAt(P,8.4),c1=stAt(P,Ls-8.4);add(['xwalk',(X0+c0[0])*VS,y,(Z0+c0[1])*VS,Math.atan2(c0[2],c0[3]),{}]);add(['xwalk',(X0+c1[0])*VS,y,(Z0+c1[1])*VS,Math.atan2(c1[2],c1[3])+Math.PI,{}]);
+    for(const sd of[-1,1]){if(rng()>=.4)continue;const q=stAt(P,14+rng()*Math.max(1,Ls-28)),ux=q[2],uz=q[3],cx=Math.floor(X0+q[0]+(-uz)*sd*7.5),cz=Math.floor(Z0+q[1]+ux*sd*7.5);
+      if(road(cx,cz))continue;add(['rsign',(cx+.5)*VS,ys,(cz+.5)*VS,sd>0?Math.atan2(-ux,-uz):Math.atan2(ux,uz),{k:pick(['speed','speed','noparking','oneway','yield'])}])}}
+  const nx=T.gx.length-1,nz=T.gz.length-1;
+  for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){const c=townPt(T,i,j),ix=X0+c[0]-6,iz=Z0+c[1]-6;
+    const kind=big&&rng()<.75?'tlight':rng()<.85?'stop':null;if(!kind)continue;const lit=RI(0,2);
+    const appr=[[-1,-1,Math.PI],[1,1,0],[-1,1,-Math.PI/2],[1,-1,Math.PI/2]];let first=true;
+    for(const[sx,sz,yw]of appr){const vx=Math.round(sx<0?ix-2:ix+13),vz=Math.round(sz<0?iz-2:iz+13);if(vx<T.x0||vz<T.z0||vx>T.x1||vz>T.z1||road(vx,vz))continue;
+      const along=Math.abs(Math.sin(yw))<.5;add([kind,(vx+.5)*VS,ys,(vz+.5)*VS,yw,{lit:along?lit:2-lit,names:first?[nmX[i],nmZ[j]]:null}]);first=false}}}
 // a layout-4 town's street markings, signs and crossing controls: lane lines and crossings along each street's own line; signs beside
 // it facing the traffic on their side; at each crossing traffic lights or stop signs at its corners (wherever the corner isn't road)
 function segDecor(T,add,nmX,nmZ,y,ys,big){const nx=T.gx.length-1,nz=T.gz.length-1,X0=T.x0,Z0=T.z0,
@@ -1866,6 +1917,11 @@ function sewerSeg(T){const X0=T.x0,Z0=T.z0,S_=T.seg.filter(q=>q[4]);
   const along=(q,fn)=>{const dx=q[2]-q[0],dz=q[3]-q[1],L=Math.hypot(dx,dz),ux=dx/L,uz=dz/L;for(let f=0;f<=L;f+=.5)fn(X0+q[0]+ux*f,Z0+q[1]+uz*f,-uz,ux,f,L)};
   for(const q of S_)along(q,(cx,cz,nx_,nz_)=>{for(let d=-3;d<3;d+=.5){const x=Math.floor(cx+nx_*d),z=Math.floor(cz+nz_*d);for(let y=SY;y<=SY+6;y++)setv(x,y,z,B.BRICK)}});
   for(const q of S_)along(q,(cx,cz,nx_,nz_)=>{for(let d=-2;d<2;d+=.5){const x=Math.floor(cx+nx_*d),z=Math.floor(cz+nz_*d);for(let y=SY+1;y<=SY+5;y++)setv(x,y,z,0);if(d>=-1&&d<1)setv(x,SY,z,B.SLUDGE)}});
+  if(T.st){for(const S of T.st){const P=S.p,L=stLen(P);if(L<24)continue;const f=Math.min(18,L/2),q=stAt(P,f),aZ=Math.abs(q[3])>=Math.abs(q[2]);
+      if(rng()>=.35){const x=Math.floor(X0+q[0])-1,z=Math.floor(Z0+q[1])-1,cov=h3(x,77,z)<.75;
+        for(let y=SY+1;y<=G;y++)for(let a=0;a<2;a++)for(let b=0;b<2;b++)setv(x+a,y,z+b,y===G&&cov?B.METAL:B.LADDER);manholes.push({x,z,alongZ:aZ})}
+      const q2=stAt(P,Math.max(8,Math.min(L-8,f+RI(-8,8)))),x=Math.floor(X0+q2[0]),z=Math.floor(Z0+q2[1]);
+      if(rng()<.5)crateSpots.push([(x+.5)*VS,(SY+1)*VS,(z+.5)*VS,true]);sewerSpots.push([(x+.5)*VS,(SY+1)*VS,(z+.5)*VS])}return}
   for(const q of S_){const dx=q[2]-q[0],dz=q[3]-q[1],L=Math.hypot(dx,dz);if(L<24)continue;const ux=dx/L,uz=dz/L,aZ=Math.abs(uz)>=Math.abs(ux),f=Math.min(18,L/2);
     if(rng()>=.35){const x=Math.floor(X0+q[0]+ux*f)-1,z=Math.floor(Z0+q[1]+uz*f)-1,cov=h3(x,77,z)<.75;
       for(let y=SY+1;y<=G;y++)for(let a=0;a<2;a++)for(let b=0;b<2;b++)setv(x+a,y,z+b,y===G&&cov?B.METAL:B.LADDER);manholes.push({x,z,alongZ:aZ})}
@@ -4203,7 +4259,7 @@ function buildChunk(cx,cz,async){
 // worker can't start or ever fails, everything quietly goes back to being meshed here.
 const MW={ok:false,w:null,pend:new Map(),tok:new Int32Array(NC*NC),id:0,winB:null,winN:-1,max:3,PAD:5,fails:0};
 function mwInit(){try{if(typeof Worker==='undefined'||MW.w)return;
-  const fns=[gridRoad,gridMask,h3,quv,pushUV,gpatch,groundBlend,quad,wpoly,stairWedge,winTrim,roomAt,townAt,coCell,coAt,mGrow,meshChunk,meshCoarse].map(f=>f.toString()).join('\n');
+  const fns=[gridRoad,gridMask,stLen,stAt,h3,quv,pushUV,gpatch,groundBlend,quad,wpoly,stairWedge,winTrim,roomAt,townAt,coCell,coAt,mGrow,meshChunk,meshCoarse].map(f=>f.toString()).join('\n');
   const arrows=`const isOpq=${isOpq.toString()};const gKind=${gKind.toString()};const isRoad=${isRoad.toString()};const isWalk=${isWalk.toString()};const coSolid=${coSolid.toString()};const nbFill=${nbFill.toString()};const coCnt=new Uint16Array(256),coTop=new Uint16Array(256);`;
   const pre=`let SH,BTOP,BOTFULL,TILE_OF,TILE,TILE_BR,BRANCH,BASE_OF,FACES,FACE_UV,FULLBOX,TRIMC,GPAL,WALK,CS,H,G,P,GSLOTS,TS,ACOLS,AW,AH,LAZYM,CO_HALF,CS2,GAPC,LIMC;
 const GMC=new Map();let seed=0,W=0,BX=0,BZ=0,vox=null,HM=null,towns=[],MANS=new Set(),BWOOD=new Map(),winIdx=new Map(),trimOff=new Set();const coMemo=new Map();
@@ -5973,9 +6029,9 @@ const SEASON_DAYS=3,SEASONS=['Spring','Summer','Autumn','Winter'];
 // winter) and from there the seasons turn every 3 in-game days like any world. The starting season (WORLD.sb) is saved with the world,
 // so reloading carries on where it was. With Real season off (developer mode only) a world starts in summer on day 1
 // sp: the world layout. 1: structures spaced further apart. 2: also towns in nearly every region, fewer military bases, and every region
-// of the window gets its towns. 3: also towns with streets laid out their own way (townGrid). 4: also their crossings moved off the plan, so streets lean. 5: also every building faces its street. New worlds get the newest; a world keeps the layout it was made with,
+// of the window gets its towns. 3: also towns with streets laid out their own way (townGrid). 4: also their crossings moved off the plan, so streets lean. 5: also every building faces its street. 6: also inner streets bend. 7: also blocks with 3 and 5 corners. New worlds get the newest; a world keeps the layout it was made with,
 // so its saved changes stay where they belong
-const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:5,genSp:5};
+const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:7,genSp:7};
 const realSeason=()=>{const m=new Date().getMonth();return m>=2&&m<=4?0:m>=5&&m<=7?1:m>=8&&m<=10?2:3};
 const seasonOf=d=>(WORLD.sb+Math.floor((d-1)/SEASON_DAYS))%4;
 const worldSeasonStart=()=>{WORLD.sb=WORLD.realSeason?realSeason():1};worldSeasonStart();
@@ -11598,7 +11654,7 @@ function withSeed(ns,then){if(genBusy){LS.wait=()=>withSeed(ns,then);return}cons
   genShow(0);setTimeout(()=>genRun(genAll(false,ns),()=>{setMsg('');cacheStats();btns.forEach(b=>b.disabled=false);then()}),40)}
 function readSeed(){const v=$('#seedIn').value.trim();if(!v)return seed;if(/^-?\d+$/.test(v))return +v|0;let h=2166136261;for(const c of v)h=Math.imul(h^c.charCodeAt(0),16777619);return h|0}
 let startRace=false,startNpcv=false;
-function play(n){try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=5;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
+function play(n){try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=7;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
 function play2(n){const ns=readSeed();try{localStorage.setItem('deadground-seed',String(ns))}catch(e){}withSeed(ns,()=>{loadingSave=false;startGame(n);try{slotTimeApply(WORLD.slot)}catch(e){}})}
 function loadState(st){WORLD.sp=st.sp|0;WORLD.npcv=!!st.npcv;WORLD.race=!!st.race;WORLD.range=st.range|0;withSeed(st.seed,()=>{lsSet(2,0,'Loading your save into the world…');loadingSave=true;startGame(st._pl||Math.max(1,st.p.length));applyState(st);
   // a second player the save doesn't have starts right beside the first
