@@ -5847,7 +5847,7 @@ function wetTouch(e,wasG,vy0,x0,z0,hw,dt){if(!e.grounded||e.fly||e.swim||e.dead)
 function moveEnt0(e,dt,hw,h){
   const p=e.pos;let blocked=false;
   const ny=p.y+e.vel.y*dt;
-  if(hit(p.x,ny,p.z,hw,h)){if(e.vel.y<0){const t=supportTop(p.x,ny,p.y+.02,p.z,hw);p.y=t>-1e8?t:(vc(ny)+1)*VS;e.grounded=true}else p.y=vc(ny+h)*VS-h-1e-3;e.vel.y=0}
+  if(hit(p.x,ny,p.z,hw,h)){if(e.vel.y<0){const t=supportTop(p.x,ny,p.y+.02,p.z,hw);p.y=t>-1e8?t:(vc(ny)+1)*VS;e.grounded=true}else if(e.vel.y>0)p.y=vc(ny+h)*VS-h-1e-3;e.vel.y=0} // (only rising into something is a ceiling: someone hovering (flying, no vertical speed) who touches a block stays put; it never walks them down a block a frame)
   else{p.y=ny;e.grounded=false}
   const step=(dx,dz)=>{const nx=p.x+dx,nz=p.z+dz;
     if(!hit(nx,p.y,nz,hw,h)){p.x=nx;p.z=nz;return}
@@ -6554,7 +6554,10 @@ function updatePlayer(p,dt){
   else if(inp.jump&&p.grounded){p.vel.y=8.2;p.grounded=false;p.airSprint=sprint}
   if(p.grounded&&p.vel.y<=0)p.airSprint=false;
   p.onLadder=false;if(ladderAt(p)){p.vel.y=(inp.jump||inp.f>0)?3.4:inp.f<0?-3.4:-.5;p.grounded=true;p.onLadder=true}
-  moveEnt(p,dt,.3,PH);vehPush(p,.3,PH);
+  // flying over ground that hasn't loaded yet: straight through (outside the loaded area every block reads as bedrock, which pushed
+  // fliers down); once it loads, anything you're inside lifts you out (flyFree)
+  if(p.fly&&!chunkReadyAt(p.pos.x,p.pos.z)){p.pos.x+=p.vel.x*dt;p.pos.z+=p.vel.z*dt;p.pos.y=clamp(p.pos.y+p.vel.y*dt,VS,(H-3)*VS);p.grounded=false}
+  else moveEnt(p,dt,.3,PH);vehPush(p,.3,PH);
   if(p.pos.y<-4)respawn(p);
   {const w0=p.walk;p.walk+=dt*l*sp*1.6;if(p.i===0&&p.grounded&&!p.fly&&Math.floor(w0/Math.PI)!==Math.floor(p.walk/Math.PI))SND.step&&SND.step(get(vc(p.pos.x),vc(p.pos.y-.05),vc(p.pos.z)))}
   p.eye+=(p.pos.y+(p.crawl?.32:p.crouch?.95:1.6)-p.eye)*Math.min(1,dt*14);
