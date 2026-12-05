@@ -1381,8 +1381,22 @@ const WL=G-2; // river water level
 // natural terrain only uses the town distance up to 90 blocks (every use of it is capped there), so towns clearly further than that
 // are skipped without measuring; the answer is the same
 function townDist90(x,z){let m=1e9;for(const t of towns){const dx=Math.max(t.x0-4-x,x-t.x1-4,0);if(dx>=90)continue;const dz=Math.max(t.z0-4-z,z-t.z1-4,0);if(dz>=90)continue;const d=Math.hypot(dx,dz);if(d<m)m=d}return m}
-function natH(x,z){x=wrapV(x);z=wrapV(z);const d=townDist90(x,z),far=Math.min(1,d/16),wide=Math.min(1,d/50);
-  let hf=G+(fbm(x/2,z/2)-.42)*26*far+(vnoise(x/110,z/110)-.38)*34*wide;
+// layout 10: towns follow the land. The ground under and around a town is the land's own big rolling hills (the 110-block noise that
+// shapes all terrain) at half their steepness, plus a gentle wander of its own (a 38-block noise, about a block either way), so it's
+// never a copy of the land; smoothed off at the bottom (never below the flat level G) and the top (about 10 blocks, 5 m, up). It fades
+// to flat round airports (their runways stay level) and round the spawn crossroads. The same field is used under the town, for the
+// land round it (whose big hills now carry on into the town instead of being flattened) and where country roads arrive, so they all
+// meet. Half the land's slope at most is about 1 in 4; usually far gentler
+const TOWN_A=.5;
+function airDist(x,z){let m=1e9;for(const t of towns){if(!t.air)continue;const dx=Math.max(t.x0-4-x,x-t.x1-4,0),dz=Math.max(t.z0-4-z,z-t.z1-4,0),d=Math.hypot(dx,dz);if(d<m)m=d}return m}
+function townOffAt(x,z){x=wrapV(x);z=wrapV(z);const big=(vnoise(x/110,z/110)-.38)*34,v=(vnoise(x/38+311,z/38-207)-.5)*2.4,raw=TOWN_A*big+v;
+  let f=.5*(raw+Math.sqrt(raw*raw+1));f=10-.5*((10-f)+Math.sqrt((10-f)*(10-f)+1)); // (soft floor at 0, soft ceiling at 10)
+  const ad=airDist(x,z);if(ad<60)f*=Math.max(0,ad-10)/50;
+  const sd=Math.hypot(x-spawn.x/VS,z-spawn.z/VS);if(sd<140){const k=Math.max(0,Math.min(1,(sd-60)/80));f*=k*k*(3-2*k)}
+  return Math.max(0,f)}
+function natH(x,z){x=wrapV(x);z=wrapV(z);const d=townDist90(x,z),far=Math.min(1,d/16),wide=Math.min(1,d/50),L10=(WORLD.sp|0)>=10;
+  // (layout 10: near towns the big hills ease into the town's own ground instead of being flattened)
+  let hf=G+(fbm(x/2,z/2)-.42)*26*far+(L10&&wide<1?(1-wide)*townOffAt(x,z)+wide*(vnoise(x/110,z/110)-.38)*34:(vnoise(x/110,z/110)-.38)*34*wide);
   const mm=Math.max(0,(vnoise(x/520+31,z/520-17)-.52)/.48)*Math.min(1,d/90);
   if(mm>0){const r1=1-Math.abs(vnoise(x/70+5,z/70+9)*2-1),r2=1-Math.abs(vnoise(x/31-3,z/31+4)*2-1);hf+=mm*mm*(r1*r1*48+r2*r2*14)}
   let wl=0,rv=0,pond=0;
@@ -1391,7 +1405,7 @@ function natH(x,z){x=wrapV(x);z=wrapV(z);const d=townDist90(x,z),far=Math.min(1,
   rv=Math.max(0,1-rn/.03)*Math.min(1,d/12)*(1-Math.min(1,mm*2));
   if(rv>0){const bed=WL-1-rv*3.2,bank=Math.min(hf,WL+1+(1-rv)*6);hf=rv>.25?Math.min(hf,bed):Math.max(WL+1,Math.min(hf,bank));if(rv>.25)wl=WL} // the banks are never below the water
   // ponds: blobs of low noise, filled to the level of the surrounding ground
-  const pn=vnoise(x/46+123,z/46-77),pf=Math.min(1,Math.max(0,(d-14)/8))*Math.max(0,1-mm/.1);if(pn>.76&&pf>0&&!wl){const k=(pn-.76)/.24*pf, /* fading out towards towns and mountains, so a pond always ends in its rim */rim=Math.floor(G+(vnoise(x/110,z/110)-.38)*34*wide);pond=k;
+  const pn=vnoise(x/46+123,z/46-77),pf=Math.min(1,Math.max(0,(d-14)/8))*Math.max(0,1-mm/.1);if(pn>.76&&pf>0&&!wl){const k=(pn-.76)/.24*pf, /* fading out towards towns and mountains, so a pond always ends in its rim */rim=Math.floor(G+(L10&&wide<1?(1-wide)*townOffAt(x,z)+wide*(vnoise(x/110,z/110)-.38)*34:(vnoise(x/110,z/110)-.38)*34*wide));pond=k;
     if(k>.18){hf=Math.min(hf,rim-1-k*4);wl=rim}else hf=rim+1} // the pond's rim stands a block over its water level (which drifts by a block across a pond), never below it
   if(rv>0&&!wl&&hf<WL+1)hf=WL+1;
   {const ed=edgeD(x,z);if(ed<1200){const k=Math.min(1,(1200-ed)/600);hf=hf*(1-k)+(WL-10)*k;if(hf<WL&&!wl)wl=WL}} // (the edge of the world: the coast, then 300 m of open sea to the join)
@@ -1520,9 +1534,10 @@ function limitBends(pts,closed,win=12,iters=40){const N=pts.length;if(N<win*2+2)
       if(t>Math.PI/2){bad=true;for(let k=-win;k<=win;k++){const j=closed?((i+k)%N+N)%N:i+k;if(!closed&&(j<=0||j>=N-1))continue;const p0=at(j-1),p1=at(j+1);out[j]=[(p0[0]+pts[j][0]*2+p1[0])/4,(p0[1]+pts[j][1]*2+p1[1])/4]}}}
     for(let i=0;i<N;i++)pts[i]=out[i];if(!bad)break}return pts}
 let TOWNS_FP='',CURVE_C=new Map(),ADJ_C=new Map();
-function roadCurve(a,b,hs){const ck=TOWNS_FP+'|'+hs+'|'+a.join(',')+'|'+b.join(',');let cv=CURVE_C.get(ck);
+function roadCurve(a,b,hs){const ck=TOWNS_FP+'|'+(WORLD.sp|0)+'|'+hs+'|'+a.join(',')+'|'+b.join(',');let cv=CURVE_C.get(ck);
   if(!cv){const pts=curvePts(a,b,hs),hs0=pts.map(([x,z])=>{const n=natH(Math.round(x),Math.round(z));return n.wl?Math.max(n.hf,n.wl+2):n.hf}),N=pts.length,sm=new Float32Array(N);
-    for(let i=0;i<N;i++){let t=0,c=0;for(let k=-14;k<=14;k++){const q=hs0[Math.max(0,Math.min(N-1,i+k))];t+=q;c++}let y=t/c;const e=Math.min(i,N-1-i);if(e<40)y=G;else if(e<80)y=G+(y-G)*(e-40)/40;sm[i]=y}
+    const L10=(WORLD.sp|0)>=10,gA=L10?G+townOffAt(a[0],a[1]):G,gB=L10?G+townOffAt(b[0],b[1]):G; // (layout 10: a road meets each town at that town's ground)
+    for(let i=0;i<N;i++){let t=0,c=0;for(let k=-14;k<=14;k++){const q=hs0[Math.max(0,Math.min(N-1,i+k))];t+=q;c++}let y=t/c;const e=Math.min(i,N-1-i),ge=i<N/2?gA:gB;if(e<40)y=ge;else if(e<80)y=ge+(y-ge)*(e-40)/40;sm[i]=y}
     liftOverWater(pts,sm,false);if(CURVE_C.size>600){CURVE_C.clear();ADJ_C.clear()}cv={pts,sm,ck};CURVE_C.set(ck,cv)}return cv}
 // where two roads cross: a fixed choice per crossing (the same from either road, in every region) between a bridge, the higher road
 // lifted to carry on over the other on a level deck with ramps at about 1 in 6, and an intersection, both roads easing to one shared
@@ -1588,6 +1603,7 @@ function* regionHeightsSteps(Rg,topB,capQ,hh){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X
     const col=(z-Z0)*RS+(x-X0),town=inTown(x,z);let h=G;
     let q=0,nat=null;
     if(!town){nat=natH(x,z);let hf=nat.hf;h=Math.floor(hf);q=Math.round((hf-h)*4);if(q===4){h++;q=0}if(nat.wl)q=0;wlA[col]=nat.wl}
+    else if((WORLD.sp|0)>=10&&!townAt(x,z,0)){const hf=G+townOffAt(x,z);h=Math.floor(hf);q=Math.round((hf-h)*4);if(q===4){h++;q=0}} // (layout 10: the strip round a town is on the town's ground)
     h=h<12?12:h>H-10?H-10:h;
     // roads: cut or fill to the graded line; over water (or a deep dip) the road becomes a bridge deck and the ground stays below
     const rc=!townAt(x,z,0)&&RD_.cells.get(col);if(rc&&rc.under){const u=rc.under;h=Math.floor(u.fy);q=Math.round((u.fy-h)*4);if(q===4){h++;q=0}deck[col]=rc.y;wlA[col]=0}else if(rc){if(rc.core&&(wlA[col]||h<rc.y-3)){deck[col]=rc.y;q=0}else if(rc.core){h=Math.floor(rc.fy);q=Math.round((rc.fy-h)*4);if(q===4){h++;q=0}wlA[col]=0}else if(!wlA[col]){const k=(rc.d-rc.hw)/1.8;h=Math.round(rc.y+(h-rc.y)*k);q=0}}
@@ -1716,7 +1732,7 @@ function* restOfRegion2Steps(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS
   for(let i=0,t=0;i<2&&t<60;t++){const x=RI(X0+20,X1-21),z=RI(Z0+20,Z1-21);if(inTown(x,z)||townDist(x,z)<30)continue;const ty=topY(x,z);if(ty!==hm(x,z)||woodBase(get(x,ty,z))===B.LEAF)continue;
     campSpecs.push([x,z,0,rng()<.4?1:0]);i++}
   yield;for(const T of mine)roadDecor(T); // last, so older saves' broken-decor indices still line up
-  if((WORLD.sp|0)>=9)for(const T of mine)if(!T.air&&T.gx)yield* townHills(T);
+  if((WORLD.sp|0)>=10){for(const T of mine)if(!T.air&&T.gx)yield* townLift(T)}else if((WORLD.sp|0)>=9)for(const T of mine)if(!T.air&&T.gx)yield* townHills(T);
   milBase(Rg); // after everything, on its own random stream, so it never shifts what older saves remember
 }
 // ---------------- corporate military compounds: a walled concrete pad out in the wilds with watchtowers, an HQ, barracks and an armory.
@@ -1826,6 +1842,43 @@ function roadDecor(T){if(T.air)return;const y=(G+1)*VS,ys=(G+2)*VS,n=Math.round(
 // then every column is lifted by its amount from the bedrock-side up (sewers, basements and all); each lot lifts as one piece so its
 // building stays whole, while streets and sidewalks follow the field. Everything recorded in the town (furniture, beds, crates, spots,
 // doors, windows, homes, rooms, signs) is lifted with its column. Manholes only stay where the street wasn't lifted
+// layout 10: a town on its land (see townOffAt). Built flat first, then every column is moved up by the town's ground there, from the
+// bedrock side up (sewers, basements and all). Streets and sidewalks follow the ground smoothly: they go up by its whole blocks and get
+// a quarter, half or three-quarter block ramp on top for the rest (like the country roads), so they slope instead of stepping. Each
+// lot goes up as one piece at the ground's level in its middle, so its building stays whole and level. Everything recorded in the
+// town is moved with its column (by the ramp too, for things standing on a street). Manholes only stay where the street wasn't moved
+function* townLift(T){const W_=T.x1-T.x0+1,H_=T.z1-T.z0+1,f=new Float32Array(W_*H_),dh=new Int16Array(W_*H_),cq=new Uint8Array(W_*H_);
+  let any=false;for(let b=0;b<H_;b++)for(let a=0;a<W_;a++){const v=townOffAt(T.x0+a,T.z0+b);f[b*W_+a]=v;if(v>=.125)any=true}
+  if(!any)return;
+  // streets and sidewalks: whole blocks plus a ramp; everything else (open ground) to the nearest block
+  for(let b=0;b<H_;b++)for(let a=0;a<W_;a++){const i=b*W_+a,x=T.x0+a,z=T.z0+b,v=f[i];if(isRoad(x,z)||isWalk(x,z)){let d=Math.floor(v),q=Math.round((v-d)*4);if(q===4){d++;q=0}dh[i]=d;cq[i]=q}else dh[i]=Math.round(v)}
+  // lots: one level each, the ground's in its middle (no ramps on a lot)
+  for(const[lx,lz,SX,SZ]of T._lr||[]){const a0=lx-T.x0,b0=lz-T.z0,c=Math.round(f[Math.max(0,Math.min(H_-1,b0+(SZ>>1)))*W_+Math.max(0,Math.min(W_-1,a0+(SX>>1)))]);
+    for(let b=Math.max(0,b0);b<Math.min(H_,b0+SZ);b++)for(let a=Math.max(0,a0);a<Math.min(W_,a0+SX);a++){const i=b*W_+a,x=T.x0+a,z=T.z0+b;if(isRoad(x,z)||isWalk(x,z))continue;dh[i]=c;cq[i]=0}}
+  const D=(x,z)=>{const a=Math.floor(x)-T.x0,b=Math.floor(z)-T.z0;return a<0||b<0||a>=W_||b>=H_?0:dh[b*W_+a]},
+    Df=(x,z)=>{const a=Math.floor(x)-T.x0,b=Math.floor(z)-T.z0;return a<0||b<0||a>=W_||b>=H_?0:dh[b*W_+a]+cq[b*W_+a]/4};
+  // manholes where the street goes up: filled in (the shaft becomes ground, the lid road) and dropped; no ramp over the rest
+  for(let i=manholes.length-1;i>=0;i--){const m=manholes[i];if(m.x<T.x0||m.x>T.x1||m.z<T.z0||m.z>T.z1)continue;
+    if(!(D(m.x,m.z)||D(m.x+1,m.z)||D(m.x,m.z+1)||D(m.x+1,m.z+1))){for(let a=0;a<2;a++)for(let b=0;b<2;b++){const aa=m.x+a-T.x0,bb=m.z+b-T.z0;if(aa>=0&&bb>=0&&aa<W_&&bb<H_)cq[bb*W_+aa]=0}continue}
+    for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let y=SY+7;y<=G;y++)setv(m.x+a,y,m.z+b,y===G?B.ASPH:y>G-4?B.DIRT:B.STONE);manholes.splice(i,1)}
+  const F=G-12;
+  for(let b=0;b<H_;b++){for(let a=0;a<W_;a++){const i=b*W_+a,d=dh[i],q=cq[i];if(!d&&!q)continue;const x=T.x0+a,z=T.z0+b;
+      if(d){for(let y=H-1-d;y>=F;y--)setv(x,y+d,z,get(x,y,z));const fill=get(x,F+d,z);for(let y=F;y<F+d;y++)setv(x,y,z,fill);hmap[md(z)*W+md(x)]+=d}
+      // the ramp: on top of the street or the sidewalk, if nothing stands there
+      if(q){let ty=G+1+d;while(ty>F&&!get(x,ty,z))ty--;const tb=get(x,ty,z);if((tb===B.ASPH||tb===B.CONC)&&!get(x,ty+1,z)){setv(x,ty+1,z,22+q);hmap[md(z)*W+md(x)]=Math.max(hmap[md(z)*W+md(x)],ty+1)}else cq[i]=0}}
+    if(b%24===23)yield}
+  {const cm=new Map();for(let b=0;b<H_;b++)for(let a=0;a<W_;a++){const d=dh[b*W_+a];if(d)cm.set(md(T.z0+b)*W+md(T.x0+a),d)}const mv=[];
+    for(const[k,v]of BWOOD){const d=cm.get(k%(W*W));if(d)mv.push([k,v,d])}for(const[k]of mv)BWOOD.delete(k);for(const[k,v,d]of mv)BWOOD.set(k+d*W*W,v)} // (tree bark goes up with its column)
+  for(const q of furnSpecs)q[2]+=Df(q[1]/VS,q[3]/VS)*VS;
+  for(const q of bedSpecs)q[1]+=D(q[0]/VS,q[2]/VS)*VS;
+  for(const q of crateSpots)q[1]+=D(q[0]/VS,q[2]/VS)*VS;
+  for(const q of indoorSpots)q[1]+=D(q[0]/VS,q[2]/VS)*VS;
+  for(const q of sewerSpots)q[1]+=D(q[0]/VS,q[2]/VS)*VS;
+  for(const q of signSpecs)q.y+=Df(q.x/VS,q.z/VS)*VS;
+  for(const d of doorSpecs)d.y+=D(d.x,d.z);
+  for(const w of winSpecs)w[1]+=D(w[0],w[2]);
+  for(const h of homes){const d=D((h.x0+h.x1)/2,(h.z0+h.z1)/2);if(d)h.g+=d}
+  for(const q of paintRooms){const d=D((q.x0+q.x1)/2,(q.z0+q.z1)/2);if(d){q.y0+=d;q.y1+=d}}}
 function* townHills(T){const r=mulberry(rhash(T.x0,T.z0,97)),u=r();let I=u<.5?0:u<.8?1+r()*1.5:u<.95?2.5+r()*1.5:4.5+r()*1.5;if(T.rk==='0,0')I=Math.min(I,2);if(I<.6)return;
   const lam=40+r()*130,ox=r()*900,oz=r()*900,W_=T.x1-T.x0+1,H_=T.z1-T.z0+1,f=new Float32Array(W_*H_),dh=new Int8Array(W_*H_);
   let sx=-1e9,sz=-1e9;if(T.rk==='0,0'&&T.pj){const si=T.gx.indexOf(2*P),sj=T.gz.indexOf(2*P);if(si>=0&&sj>=0){const c=townPt(T,si,sj);sx=c[0];sz=c[1]}}
@@ -4128,7 +4181,7 @@ const loaded=new Uint8Array(NC*NC),drawn=new Uint8Array(NC*NC);let drawnKey='',d
 // one quad of box `bx` (fractions within the voxel) on face fi of voxel (x,y,z), chunk-local origin (ox,oz)
 // ground cells around a grass or dirt top: each corner takes the share of the other ground among the 4x4 open-topped cells around it,
 // so grass and dirt fade into each other over about two blocks either side of the edge (dithered per texel in the shader)
-const gKind=(x,y,z)=>{const b=get(x,y,z);if(b!==1&&b!==2&&!(b>=23&&b<=25&&get(x,y-1,z)!==7))return 0;if(isOpq(get(x,y+1,z)))return 0;return b===2?2:1};
+const gKind=(x,y,z)=>{const b=get(x,y,z);if(b!==1&&b!==2&&!(b>=23&&b<=25&&get(x,y-1,z)!==7&&get(x,y-1,z)!==6))return 0;if(isOpq(get(x,y+1,z)))return 0;return b===2?2:1};
 const gGrid=new Uint8Array(25);
 function groundBlend(b,x,y,z){const me=b===2?2:1;let other=0;
   for(let j=0;j<5;j++)for(let i=0;i<5;i++){const k=(i===2&&j===2)?me:gKind(x+i-2,y,z+j-2);gGrid[j*5+i]=k;if(k&&k!==me)other=1}
@@ -4378,14 +4431,15 @@ function meshChunk(cx,cz,nL,prC,gfx){
       for(const c of f[3]){GP.push(x+c[0],y+c[1],z+c[2]);GN.push(f[0],f[1],f[2]);pushUV(GUV,TILE.glass,fi,c,x,y,z)}GI.push(n,n+1,n+2,n,n+2,n+3)}continue}
     const shp=SH[b],topF=shp?BTOP[b]:1;
     if(b>=26&&b<=29&&y>0&&vox[i-WW]===0)stairWedge(x,y-1,z,x0,z0,b,prC?roomAt(prC,x,y,z):null);
-    const rcap=b>=23&&b<=25&&get(x,y-1,z)===7;qBT=0;if((b===1||b===2||(b>=23&&b<=25&&!rcap))&&!isOpq(nb[2]))groundBlend(b,x,y,z);
+    const rcB=b>=23&&b<=25?get(x,y-1,z):0,rcap=rcB===7||rcB===6;qBT=0; // (a ramp on a road or a sidewalk looks like the road or the sidewalk)
+   if((b===1||b===2||(b>=23&&b<=25&&!rcap))&&!isOpq(nb[2]))groundBlend(b,x,y,z);
     if((b===1||(b>=23&&b<=25&&!rcap))&&!isOpq(nb[2])&&!SH[nb[2]]&&h3(x,y+11,z)<gd){const ox=x+.5+(h3(x,1,z)-.5)*.5,oz=z+.5+(h3(z,2,x)-.5)*.5,hh=1.5,ww=.5,a=h3(x,5,z)*3,sh=.8+h3(x,6,z)*.3,yb=y+topF;
       // which sprite: mostly grass; flower meadows pick one kind per patch, with scattered singles elsewhere
       const fm=h3(Math.floor(x/9),71,Math.floor(z/9)),fr=h3(x,7,z);let slot=h3(x,8,z)<.35?1:0;
       if(fm<.35&&fr<.38)slot=2+Math.floor(h3(Math.floor(x/9),72,Math.floor(z/9))*5);else if(fr<.05)slot=2+Math.floor(h3(x,9,z)*6);
       const gc=slot<2||slot===7?gpatch(x,z):[1,1,1],u0=slot/GSLOTS,u1=(slot+1)/GSLOTS;
       for(const r of[a,a+1.5708]){const dx=Math.cos(r)*ww,dz=Math.sin(r)*ww,n=TP.length/3;TP.push(ox-dx,yb,oz-dz,ox+dx,yb,oz+dz,ox+dx,yb+hh,oz+dz,ox-dx,yb+hh,oz-dz);TU.push(u0,0,u1,0,u1,1,u0,1);for(let q=0;q<4;q++){TC.push(sh*gc[0],sh*gc[1],sh*gc[2]);TG.push(ox,yb,oz,r)}TI.push(n,n+1,n+2,n,n+2,n+3)}}
-    let cr=1,cg=1,cb=1;const v=.88+.12*h3(x,y,z),tiles=rcap||(b===12&&y===G&&manCell(x,z))?TILE_OF[7]:BWOOD.size&&SH[b]&&BWOOD.has(i)&&BRANCH.includes(b)?TILE_BR[BWOOD.get(i)]:TILE_OF[b];if(b===1||(b>=23&&b<=25&&!rcap)){const gc=gpatch(x,z);cr=gc[0];cg=gc[1];cb=gc[2]}
+    let cr=1,cg=1,cb=1;const v=.88+.12*h3(x,y,z),tiles=rcap?TILE_OF[rcB]:(b===12&&y===G&&manCell(x,z))?TILE_OF[7]:BWOOD.size&&SH[b]&&BWOOD.has(i)&&BRANCH.includes(b)?TILE_BR[BWOOD.get(i)]:TILE_OF[b];if(b===1||(b>=23&&b<=25&&!rcap)){const gc=gpatch(x,z);cr=gc[0];cg=gc[1];cb=gc[2]}
     const pr=prC;
     if(winIdx.size&&!shp){const we=winIdx.get(i);if(we&&!(trimOff.size&&trimOff.has(x+','+y+','+z)))winTrim(we,x,y,z,x0,z0)}
     let curbN=0,curbP=0;if(b===6&&y===G+1&&isWalk(x,z)){for(const fi of[0,1,4,5]){const F_=FACES[fi];if(isRoad(x+F_[0],z+F_[2]))curbN|=1<<fi}if(curbN){const hh=h3(Math.floor(x/8),Math.floor(z/8),311);curbP=hh<.18?1:hh<.3?2:0}}
@@ -6066,9 +6120,9 @@ const SEASON_DAYS=3,SEASONS=['Spring','Summer','Autumn','Winter'];
 // winter) and from there the seasons turn every 3 in-game days like any world. The starting season (WORLD.sb) is saved with the world,
 // so reloading carries on where it was. With Real season off (developer mode only) a world starts in summer on day 1
 // sp: the world layout. 1: structures spaced further apart. 2: also towns in nearly every region, fewer military bases, and every region
-// of the window gets its towns. 3: also towns with streets laid out their own way (townGrid). 4: also their crossings moved off the plan, so streets lean. 5: also every building faces its street. 6: also inner streets bend. 7: also blocks with 3 and 5 corners. 8: also about three times the parked cars. 9: also hilly towns (townHills). New worlds get the newest; a world keeps the layout it was made with,
+// of the window gets its towns. 3: also towns with streets laid out their own way (townGrid). 4: also their crossings moved off the plan, so streets lean. 5: also every building faces its street. 6: also inner streets bend. 7: also blocks with 3 and 5 corners. 8: also about three times the parked cars. 9: also hilly towns (townHills). 10: instead, towns follow the land (townOffAt, townLift). New worlds get the newest; a world keeps the layout it was made with,
 // so its saved changes stay where they belong
-const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:9,genSp:9};
+const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:10,genSp:10};
 const realSeason=()=>{const m=new Date().getMonth();return m>=2&&m<=4?0:m>=5&&m<=7?1:m>=8&&m<=10?2:3};
 const seasonOf=d=>(WORLD.sb+Math.floor((d-1)/SEASON_DAYS))%4;
 const worldSeasonStart=()=>{WORLD.sb=WORLD.realSeason?realSeason():1};worldSeasonStart();
@@ -11694,7 +11748,7 @@ function withSeed(ns,then){if(genBusy){LS.wait=()=>withSeed(ns,then);return}cons
   genShow(0);setTimeout(()=>genRun(genAll(false,ns),()=>{setMsg('');cacheStats();btns.forEach(b=>b.disabled=false);then()}),40)}
 function readSeed(){const v=$('#seedIn').value.trim();if(!v)return seed;if(/^-?\d+$/.test(v))return +v|0;let h=2166136261;for(const c of v)h=Math.imul(h^c.charCodeAt(0),16777619);return h|0}
 let startRace=false,startNpcv=false;
-function play(n){try{if(!nwGave&&!loadingSave&&WORLD.slot){slotNameSet(WORLD.slot,randWorldName());renderSlots()}}catch(e){}nwGave=false;try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=9;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
+function play(n){try{if(!nwGave&&!loadingSave&&WORLD.slot){slotNameSet(WORLD.slot,randWorldName());renderSlots()}}catch(e){}nwGave=false;try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=10;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
 function play2(n){const ns=readSeed();try{localStorage.setItem('deadground-seed',String(ns))}catch(e){}withSeed(ns,()=>{loadingSave=false;startGame(n);try{slotTimeApply(WORLD.slot)}catch(e){}})}
 function loadState(st){WORLD.sp=st.sp|0;WORLD.npcv=!!st.npcv;WORLD.race=!!st.race;WORLD.range=st.range|0;withSeed(st.seed,()=>{lsSet(2,0,'Loading your save into the world…');loadingSave=true;startGame(st._pl||Math.max(1,st.p.length));applyState(st);
   // a second player the save doesn't have starts right beside the first
