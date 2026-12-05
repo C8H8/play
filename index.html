@@ -1760,6 +1760,7 @@ function* restOfRegion2Steps(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS
   yield;for(const T of mine)roadDecor(T); // last, so older saves' broken-decor indices still line up
   if((WORLD.sp|0)>=10){for(const T of mine)if(!T.air&&T.gx)yield* townLift(T)}else if((WORLD.sp|0)>=9)for(const T of mine)if(!T.air&&T.gx)yield* townHills(T);
   milBase(Rg); // after everything, on its own random stream, so it never shifts what older saves remember
+  for(const T of mine)townPaint(T); // (the street paint of towns with moved crossings, appended last for the same reason)
 }
 // ---------------- corporate military compounds: a walled concrete pad out in the wilds with watchtowers, an HQ, barracks and an armory.
 // About half are still held by a private security garrison that shoots trespassers; the rest were overrun and are full of the dead
@@ -1830,7 +1831,7 @@ function milAt(x,z,pad=0){for(const Rg of regions.values()){if(!Rg.live||!Rg.spe
 // steps up or down in quarter blocks (one flat strip would sink into the higher steps and float over the lower ones)
 function paintLine(sp,F,len,w,col){const c=Math.cos(sp[4]),s=Math.sin(sp[4]),n=Math.max(1,Math.round(len/.25)),st=len/n,y0=vc(sp[2]);
   for(let k=0;k<n;k++){const lz=-len/2+st*(k+.5),X=sp[1]+lz*s,Z=sp[3]+lz*c,ix=vc(X),iz=vc(Z);let top=null;
-    for(let y=y0+1;y>=y0-2;y--){const b=get(ix,y,iz);if(!b)continue;if((BASE_OF[b]||b)!==B.ASPH)break;top=(y+(BTOP[b]??1))*VS;break}
+    for(let y=y0+1;y>=y0-2;y--){const b=get(ix,y,iz);if(!b)continue;if((BASE_OF[b]||b)!==B.ASPH&&!(b>=B.G25&&b<=B.G75&&(BASE_OF[get(ix,y-1,iz)]||get(ix,y-1,iz))===B.ASPH))break;top=(y+(BTOP[b]??1))*VS;break} // (a quarter-block ramp on the asphalt is road too)
     if(top==null)continue;F(w,.012,st+.002,col,0,top-sp[2]+.006,lz)}}
 function roadAt(sp,lx,lz,dy){const c=Math.cos(sp[4]),s=Math.sin(sp[4]),X=sp[1]+lx*c+lz*s,Z=sp[3]-lx*s+lz*c,b=get(vc(X),vc(sp[2])-1+dy,vc(Z));if(!b)return false;const bs=BASE_OF[b]||b;return dy?bs===B.CONC||bs===B.ASPH:bs===B.ASPH}
 function paintRun(F,sp,lx,z0,L,w,col,dy){const n=Math.max(1,Math.round(L/.5)),sl=L/n;let a=-1;
@@ -1862,6 +1863,64 @@ function roadDecor(T){if(T.air)return;const y=(G+1)*VS,ys=(G+2)*VS,n=Math.round(
     for(const[sx,sz,yaw]of appr){const vx=sx<0?ix-2:ix+13,vz=sz<0?iz-2:iz+13;if(vx<T.x0||vz<T.z0||vx>T.x1||vz>T.z1)continue;
       const along=Math.abs(Math.sin(yaw))<.5;
       add([kind,(vx+.5)*VS,ys,(vz+.5)*VS,yaw,{lit:along?lit:2-lit,names:first?[nmX[i],nmZ[j]]:null}]);first=false}}}
+// ---- street paint for towns whose crossings move (layout 4 on: leaning, bending and cut streets, 3- and 5-corner blocks, the parts of
+// a big city). Worked out from the streets' own centre lines rather than from the grid: two streets that just carry on through a point
+// (nothing else meets there, and they turn less than 40 degrees) are joined into one line, so the paint runs on through it; anywhere a
+// street's middle or either edge is on another street's road (or a country road coming in) is a crossing. Between crossings a street gets
+// its white edge lines, a crossing (zebra stripes and a stop bar) at each end that meets a crossing, and the double yellow line down the
+// middle; every stripe follows the street's bends as one line (offset along the bend, not straight pieces sticking out of it). In a big
+// city the part to the east (south) of the gap between parts paints its west (north) street and the gap together as one wide road
+// (20 blocks: an 11-stripe crossing, edge lines out at its sides), so the boulevard gets one set of paint, not two
+const TP_SEAM=[];
+function tpLines(t){const out=[];if(t.air||!t.seg)return out;
+  const src=t.st?t.st.map(S=>S.p):t.seg.filter(q=>q[4]).map(q=>[[q[0],q[1]],[q[2],q[3]]]);
+  const cx=t.mb?(t.mb[0]+t.mb[2]+1)/2:null,cz=t.mb?(t.mb[1]+t.mb[3]+1)/2:null;
+  for(const P of src){let p=P.map(v=>[t.x0+v[0],t.z0+v[1]]),hw=6;
+    if(t.mb&&t.x0>cx&&p.every(v=>Math.abs(v[0]-(t.x0+6))<.01)){p=p.map(v=>[t.x0+2,v[1]]);hw=10}
+    else if(t.mb&&t.z0>cz&&p.every(v=>Math.abs(v[1]-(t.z0+6))<.01)){p=p.map(v=>[v[0],t.z0+2]);hw=10}
+    out.push({p,hw,t})}
+  // country roads in: the town's exits that a road actually uses (a short arm out from the crossing it starts at)
+  const ex=townExits(t),rx=Math.floor(t.x0/RS),rz=Math.floor(t.z0/RS),near=(a,b)=>Math.abs(a[0]-b[0])<.6&&Math.abs(a[1]-b[1])<.6;
+  for(const k of['E','W','N','S']){const e=ex[k];let used=false;if(t.mb&&e[0]>t.mb[0]&&e[0]<t.mb[2]&&e[1]>t.mb[1]&&e[1]<t.mb[3])continue; // (a city part's exits toward the others: the boulevard's there, not a road in)
+    for(let qz=rz-3;qz<=rz+3&&!used;qz++)for(let qx=rx-3;qx<=rx+3&&!used;qx++)for(const[a,b]of townLinks(qx,qz))if(near(a,e)||near(b,e)){used=true;break}
+    if(used){const ox=e[0]-e[2]*1.5+.5,oz=e[1]-e[3]*1.5+.5;out.push({p:[[ox-e[2]*14,oz-e[3]*14],[ox+e[2]*12,oz+e[3]*12]],hw:6,t,stub:1})}}
+  return out}
+function tpLen(p){let L=0;for(let k=0;k+1<p.length;k++)L+=Math.hypot(p[k+1][0]-p[k][0],p[k+1][1]-p[k][1]);return L}
+function townPaint(T){if(T.air||!T.seg)return;
+  // the streets: this town's own, and (for a city part) its neighbours', so crossings with them are seen too
+  const others=T.mb?towns.filter(o=>o!==T&&o.metro===T.metro):[];let own=tpLines(T);const all=own.slice();for(const o of others)all.push(...tpLines(o));
+  // join streets that just carry on through a point
+  const key=v=>Math.round(v[0]*4)+','+Math.round(v[1]*4);
+  const dirOut=(L,e)=>{const p=L.p,a=e?p[p.length-1]:p[0];let b=null;for(let k=1;k<p.length;k++){const q=e?p[p.length-1-k]:p[k];if(Math.hypot(q[0]-a[0],q[1]-a[1])>2){b=q;break}}b=b||(e?p[0]:p[p.length-1]);const l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return[(b[0]-a[0])/l,(b[1]-a[1])/l]};
+  for(let guard=0;guard<400;guard++){const ends=new Map();
+    for(const L of all){if(L.p.length<2)continue;for(const e of[0,1]){const k=key(e?L.p[L.p.length-1]:L.p[0]);if(!ends.has(k))ends.set(k,[]);ends.get(k).push([L,e])}}
+    let J=null,A,Bl;
+    for(const E of ends.values()){if(E.length!==2)continue;let ea,eb;[[A,ea],[Bl,eb]]=E;if(A===Bl||A.stub||Bl.stub||A.t!==T||Bl.t!==T||A.hw!==Bl.hw)continue;
+      const da=dirOut(A,ea),db=dirOut(Bl,eb);if(da[0]*db[0]+da[1]*db[1]>-.766)continue; // (turns more than 40 degrees: a corner, not a carry-on)
+      const pa=ea?A.p:A.p.slice().reverse(),pb=eb?Bl.p.slice().reverse():Bl.p;J={p:pa.concat(pb.slice(1)),hw:A.hw,t:T};break}
+    if(!J)break;all.splice(all.indexOf(A),1);all.splice(all.indexOf(Bl),1);all.push(J);own=own.filter(L=>L!==A&&L!==Bl);own.push(J)}
+  // every street piece, filed in 16-block bins, for finding the streets near a point
+  const bins=new Map(),bk=(a,b)=>a*100003+b;
+  all.forEach((L,id)=>{L.id=id;const p=L.p,m=L.hw+2;for(let k=0;k+1<p.length;k++){const a=p[k],b=p[k+1];
+    for(let qx=Math.floor((Math.min(a[0],b[0])-m)/16);qx<=Math.floor((Math.max(a[0],b[0])+m)/16);qx++)for(let qz=Math.floor((Math.min(a[1],b[1])-m)/16);qz<=Math.floor((Math.max(a[1],b[1])+m)/16);qz++){const kk=bk(qx,qz);let A=bins.get(kk);if(!A)bins.set(kk,A=[]);A.push([a[0],a[1],b[0],b[1],L])}}});
+  const onOther=(x,z,me)=>{const A=bins.get(bk(Math.floor(x/16),Math.floor(z/16)));if(!A)return false;
+    for(const[ax,az,bx,bz,L]of A){if(L===me)continue;const dx=bx-ax,dz=bz-az,l2=dx*dx+dz*dz;let u=l2?((x-ax)*dx+(z-az)*dz)/l2:0;u=u<0?0:u>1?1:u;const ex=ax+dx*u-x,ez=az+dz*u-z;if(ex*ex+ez*ez<(L.hw+.5)*(L.hw+.5))return true}return false};
+  // the road surface's height under a point (metres): the asphalt (or a ramp on it) near the ground there
+  const surf=(x,z)=>{const ix=Math.floor(x),iz=Math.floor(z),h=hm(ix,iz);for(let y=h+2;y>=h-3;y--){const b=get(ix,y,iz);if(!b||b===255)continue;if((BASE_OF[b]||b)!==B.ASPH&&!(b>=B.G25&&b<=B.G75))break;return(y+(BTOP[b]??1))*VS}return(h+1)*VS};
+  const at=(p,d)=>stAt(p,d);
+  for(const L of own){if(L.stub||L.t!==T)continue;const p=L.p,Ls=tpLen(p);if(Ls<4)continue;const n=Math.floor(Ls/.5),J=new Uint8Array(n+1),hw=L.hw;
+    for(let i=0;i<=n;i++){const q=at(p,Math.min(Ls,i*.5)),nx=-q[3],nz=q[2],o=hw-.5;J[i]=onOther(q[0],q[1],L)||onOther(q[0]+nx*o,q[1]+nz*o,L)||onOther(q[0]-nx*o,q[1]-nz*o,L)?1:0}
+    // a stripe from d0 to d1 along the line, off to one side by off (blocks): its points, offset square to the line at each, in metres
+    const stripe=(d0,d1,off,w,c)=>{if(d1-d0<.5)return;const ds=[d0];for(let acc=0,k=0;k+1<p.length;k++){acc+=Math.hypot(p[k+1][0]-p[k][0],p[k+1][1]-p[k][1]);if(acc>d0+.2&&acc<d1-.2)ds.push(acc)}for(let d=d0+3;d<d1-.5;d+=3)ds.push(d);ds.sort((u,v)=>u-v);ds.push(d1); // (a point every 3 blocks too, each at the road's own height there, so a long stripe follows a sloping street)
+      const pts=ds.map(d=>{const q=at(p,d),a=at(p,Math.max(0,d-1.5)),b=at(p,Math.min(Ls,d+1.5)),tx=b[0]-a[0],tz=b[1]-a[1],tl=Math.hypot(tx,tz)||1;return[(q[0]+(-tz/tl)*off)*VS,(q[1]+(tx/tl)*off)*VS,surf(q[0],q[1])]});
+      const X=pts[0][0],Z=pts[0][1];furnSpecs.push(['pline',X,pts[0][2],Z,0,{p:pts.map(v=>[v[0]-X,v[1]-Z,v[2]]),w,c}])};
+    const xwalk=(d,back)=>{const q=at(p,d);furnSpecs.push(['xwalk',q[0]*VS,surf(q[0],q[1]),q[1]*VS,Math.atan2(q[2],q[3])+(back?Math.PI:0),{n:hw>6?11:7}])};
+    for(let i=0;i<=n;){if(J[i]){i++;continue}let j=i;while(j<n&&!J[j+1])j++;
+      const a=i*.5,b=Math.min(Ls,j*.5),jA=i>0,jB=j<n,len=b-a;i=j+1;if(len<6)continue;
+      const e0=a+(jA?.4:0),e1=b-(jB?.4:0),y0=a+(jA?5.4:1),y1=b-(jB?5.4:1),eo=hw-.5;
+      stripe(e0,e1,eo,.12,0xdcdad2);stripe(e0,e1,-eo,.12,0xdcdad2);
+      if(len>=12){if(jA)xwalk(a+2.4,false);if(jB)xwalk(b-2.4,true)}
+      if(y1-y0>=2){stripe(y0,y1,.18,.1,0xd8b030);stripe(y0,y1,-.18,.1,0xd8b030)}}}}
 // layout 9: a town's ground rises and falls. Each town gets its own strength and spacing: half stay flat, most of the rest rise a block
 // or two (half a metre to a metre), a few get real hills (up to 3 m). A smooth field over the town, fading to nothing over its last 20
 // blocks (so it meets the land and roads round it) and, in the home town, round the spawn crossroads. The town is built flat first,
@@ -1938,8 +1997,8 @@ function* townHills(T){const r=mulberry(rhash(T.x0,T.z0,97)),u=r();let I=u<.5?0:
 function stDecor(T,add,nmX,nmZ,y,ys,big){const X0=T.x0,Z0=T.z0,road=(x,z)=>x>=X0&&z>=Z0&&x<=T.x1&&z<=T.z1&&gridMask(T)[(z-Z0)*(T.x1-X0+1)+(x-X0)]===1;
   for(const S of T.st){const P=S.p,Ls=stLen(P);if(Ls<20)continue;let acc=0;
     for(let k=0;k+1<P.length;k++){const dx=P[k+1][0]-P[k][0],dz=P[k+1][1]-P[k][1],l=Math.hypot(dx,dz),s0=Math.max(acc,16.8),s1=Math.min(acc+l,Ls-16.8);acc+=l;if(s1-s0<.6)continue;
-      const a=stAt(P,s0),b=stAt(P,s1),yaw=Math.atan2(dx,dz);add(['lane',(X0+(a[0]+b[0])/2)*VS,y,(Z0+(a[1]+b[1])/2)*VS,yaw,{L:(s1-s0)*VS}])}
-    const c0=stAt(P,8.4),c1=stAt(P,Ls-8.4);add(['xwalk',(X0+c0[0])*VS,y,(Z0+c0[1])*VS,Math.atan2(c0[2],c0[3]),{}]);add(['xwalk',(X0+c1[0])*VS,y,(Z0+c1[1])*VS,Math.atan2(c1[2],c1[3])+Math.PI,{}]);
+      const a=stAt(P,s0),b=stAt(P,s1),yaw=Math.atan2(dx,dz);add(['lane',(X0+(a[0]+b[0])/2)*VS,y,(Z0+(a[1]+b[1])/2)*VS,yaw,{L:(s1-s0)*VS,off:1}])}
+    const c0=stAt(P,8.4),c1=stAt(P,Ls-8.4);add(['xwalk',(X0+c0[0])*VS,y,(Z0+c0[1])*VS,Math.atan2(c0[2],c0[3]),{off:1}]);add(['xwalk',(X0+c1[0])*VS,y,(Z0+c1[1])*VS,Math.atan2(c1[2],c1[3])+Math.PI,{off:1}]);
     for(const sd of[-1,1]){if(rng()>=.4)continue;const q=stAt(P,14+rng()*Math.max(1,Ls-28)),ux=q[2],uz=q[3],cx=Math.floor(X0+q[0]+(-uz)*sd*7.5),cz=Math.floor(Z0+q[1]+ux*sd*7.5);
       if(road(cx,cz))continue;add(['rsign',(cx+.5)*VS,ys,(cz+.5)*VS,sd>0?Math.atan2(-ux,-uz):Math.atan2(ux,uz),{k:pick(['speed','speed','noparking','oneway','yield'])}])}}
   const nx=T.gx.length-1,nz=T.gz.length-1;
@@ -1954,8 +2013,8 @@ function segDecor(T,add,nmX,nmZ,y,ys,big){const nx=T.gx.length-1,nz=T.gz.length-
     road=(x,z)=>x>=X0&&z>=Z0&&x<=T.x1&&z<=T.z1&&gridMask(T)[(z-Z0)*(T.x1-X0+1)+(x-X0)]===1;
   for(const q of T.seg){if(!q[4])continue;const dx=q[2]-q[0],dz=q[3]-q[1],L=Math.hypot(dx,dz);if(L<20)continue;const ux=dx/L,uz=dz/L,yaw=Math.atan2(ux,uz),
       mx=X0+(q[0]+q[2])/2,mz=Z0+(q[1]+q[3])/2,ax=X0+q[0],az=Z0+q[1],bx=X0+q[2],bz=Z0+q[3];
-    add(['lane',mx*VS,y,mz*VS,yaw,{L:(L-12)*VS-5.4}]);
-    add(['xwalk',(ax+ux*6)*VS+ux*1.2,y,(az+uz*6)*VS+uz*1.2,yaw,{}]);add(['xwalk',(bx-ux*6)*VS-ux*1.2,y,(bz-uz*6)*VS-uz*1.2,yaw+Math.PI,{}]);
+    add(['lane',mx*VS,y,mz*VS,yaw,{L:(L-12)*VS-5.4,off:1}]);
+    add(['xwalk',(ax+ux*6)*VS+ux*1.2,y,(az+uz*6)*VS+uz*1.2,yaw,{off:1}]);add(['xwalk',(bx-ux*6)*VS-ux*1.2,y,(bz-uz*6)*VS-uz*1.2,yaw+Math.PI,{off:1}]);
     for(const sd of[-1,1]){if(rng()>=.4)continue;const f=(14+rng()*Math.max(1,L-28)),px=ax+ux*f+(-uz)*sd*7.5,pz=az+uz*f+ux*sd*7.5,cx=Math.floor(px),cz=Math.floor(pz);
       if(road(cx,cz))continue;add(['rsign',(cx+.5)*VS,ys,(cz+.5)*VS,sd>0?Math.atan2(-ux,-uz):yaw,{k:pick(['speed','speed','noparking','oneway','yield'])}])}}
   for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){const c=townPt(T,i,j),ix=X0+c[0]-6,iz=Z0+c[1]-6;
@@ -3441,7 +3500,7 @@ const hTex=new THREE.DataTexture(hData,RTW.X,RTW.Z,RTX_OK?THREE.RedFormat:THREE.
 // ---------------- road paint, drawn into the road blocks' own texture: every paint stripe is rasterised at texture-pixel resolution (16 px a block)
 // into per-block tiles; identical tiles share one slot in a paint atlas, and a window-sized index (ring-buffer coords) says which slot and at which
 // height each block top carries. The block shader looks the tile up on top faces, so the paint has no geometry of its own
-const PAINT_T=new Set(['lane','xwalk','rdash','redge','rwy']),PA=2048,PAH=4096,PAS=PA/16,PAINT_COL={0xd8b030:2,0xe0c020:3};
+const PAINT_T=new Set(['lane','xwalk','rdash','redge','rwy','pline']),PA=2048,PAH=4096,PAS=PA/16,PAINT_COL={0xd8b030:2,0xe0c020:3};
 const paintAtlasD=new Uint8Array(PA*PAH),paintAtlas=new THREE.DataTexture(paintAtlasD,PA,PAH,THREE.LuminanceFormat);paintAtlas.magFilter=paintAtlas.minFilter=THREE.NearestFilter;paintAtlas.generateMipmaps=false;paintAtlas.needsUpdate=true;
 const paintIdxD=new Uint8Array(W*W*4),paintIdx=new THREE.DataTexture(paintIdxD,W,W,THREE.RGBAFormat);paintIdx.magFilter=paintIdx.minFilter=THREE.NearestFilter;paintIdx.generateMipmaps=false;paintIdx.needsUpdate=true;
 const paintTiles=new Map(),paintSlots=new Map(),paintTouched=new Set();let paintNext=1;
@@ -5027,8 +5086,11 @@ function buildFurn(sp){
       F(cw,ch,.006,c,-w/2+cw*(i+.5),1.5-h/2+ch*(ny-1-j+.5),.034)}
     break}
   // road paint and curbs go down in 50 cm pieces, each only where there's asphalt (or sidewalk, for curbs) under it: a hole stays a hole
-  case'lane':{const L=sp[5].L;for(const sx of[-.09,.09])paintRun(F,sp,sx,-L/2,L,.1,0xd8b030,0);for(const sx of[-2.75,2.75])paintRun(F,sp,sx,-L/2-2.5,L+5,.12,0xdcdad2,0);break}
-  case'xwalk':{for(let k=0;k<7;k++)paintRun(F,sp,-2.55+k*.85,-1,2,.42,0xdcdad2,0);for(let k=0;k<6;k++)if(roadAt(sp,.2+k*.5,1.35,0))F(.5,.012,.3,0xdcdad2,.2+k*.5,.006,1.35);break}
+  case'lane':{if(sp[5].off)break;const L=sp[5].L;for(const sx of[-.09,.09])paintRun(F,sp,sx,-L/2,L,.1,0xd8b030,0);for(const sx of[-2.75,2.75])paintRun(F,sp,sx,-L/2-2.5,L+5,.12,0xdcdad2,0);break}
+  case'xwalk':{if(sp[5].off)break;const nS=sp[5].n||7,nB=nS===7?6:Math.round(((nS-1)*.425+.3)/.5);for(let k=0;k<nS;k++)paintRun(F,sp,-(nS-1)*.425+k*.85,-1,2,.42,0xdcdad2,0);for(let k=0;k<nB;k++)if(roadAt(sp,.2+k*.5,1.35,0))F(.5,.012,.3,0xdcdad2,.2+k*.5,.006,1.35);break}
+  // one stripe along a line of points (metres from the piece's origin, each with its own height): laid piece by piece on the asphalt under it
+  case'pline':{const{p,w,c}=sp[5];for(let k=0;k+1<p.length;k++){const a=p[k],b=p[k+1],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz);if(L<1e-3)continue;
+      const t=['pline',sp[1]+(a[0]+b[0])/2,(a[2]+b[2])/2,sp[3]+(a[1]+b[1])/2,Math.atan2(dx,dz)];paintLine(t,(W_,h,d,col,x,y,z)=>paintRect(t,W_,d,col,x,z),L+.01,w,c)}break}
   case'curb':{const{L,paint}=sp[5];const n=Math.round(L/.5);for(let i=0;i<n;i++){const z=-L/2+(i+.5)*L/n;if(!roadAt(sp,0,z,1))continue;const pt=paint&&(z>L/2-2.6||z<-L/2+2.6);F(.2,.52,L/n,pt?paint:0xb4b0a8,0,.26,z);F(.22,.04,L/n,pt?paint:0xc4c0b8,0,.52,z)}break}
   case'stop':{const pole=0x8a8c90,N=17,ins=r=>Math.max(0,5-Math.min(r,N-1-r)),inside=(i,r)=>r>=0&&r<N&&i>=ins(r)&&i<N-ins(r);
     // red, with STOP in white in a 3x5 pixel font across the middle
@@ -5765,7 +5827,10 @@ function vehPush(e,r,h){
     const dx=e.pos.x-v.pos.x,dz=e.pos.z-v.pos.z,R2=v.L*.6+1;if(dx*dx+dz*dz>R2*R2)continue;
     const c=Math.cos(v.yaw),sn=Math.sin(v.yaw),lx=dx*c-dz*sn,lz=dx*sn+dz*c,hw=v.Wd/2+r,hl=v.L/2+r,top=v.pos.y+v.VH;
     if(Math.abs(lx)>=hw||Math.abs(lz)>=hl)continue;
-    if(e.pos.y>=top-.45){if(e.vel.y<=0){e.pos.y=top;e.vel.y=0;e.grounded=true}continue}
+    // standing on the roof: only someone just above it (within a metre) and coming down onto it. Before, anyone anywhere above a car's
+    // footprint who wasn't rising was put on its roof, which pulled fliers out of the sky over every parked car; a flier only lands on
+    // one when sinking onto it
+    if(e.pos.y>=top-.45){if(e.pos.y<=top+(e.fly?.08:.9)&&(e.fly?e.vel.y<0:e.vel.y<=0)){e.pos.y=top;e.vel.y=0;e.grounded=true}continue}
     if(e.pos.y+h<v.pos.y+.25)continue;
     let nx=lx,nz=lz;if(hw-Math.abs(lx)<hl-Math.abs(lz))nx=Math.sign(lx||1)*hw;else nz=Math.sign(lz||1)*hl;
     e.pos.x=v.pos.x+nx*c+nz*sn;e.pos.z=v.pos.z-nx*sn+nz*c;
@@ -6348,7 +6413,8 @@ function readInput(p){
     if(wheel){const N=pockets(p);inp.tool=((p.hsel|0)+(wheel>0?1:N-1))%N;wheel=0}
     if(players.length===1)gpRead(0,inp);
     if(T.on){inp.f+=-T.my;inp.s+=T.mx;if(T.held.act)inp.primary=true;if(T.held.jump)inp.jump=true;if(T.run||Math.hypot(T.mx||0,T.my||0)>=.9)inp.sprint=true; /* (the stick pushed to its edge runs: there's no Run button) */if(T.aim)inp.aim=true;inp.pad=true;
-      const q=T.pressed;if(q.has('home')){pressEsc();return inp}if(q.has('emote'))openEmo(!emoOpen);if(q.has('alt'))touchAlt(p,inp);if(q.has('use'))inp.interact=true;if(q.has('tool'))inp.toolNext=true;if(q.has('mat'))inp.matNext=true;if(q.has('place'))inp.place=true;if(q.has('bag'))inp.menu=true;if(q.has('view'))inp.view=true;if(q.has('bomb'))inp.throw=true;if(q.has('torch'))inp.torch=true;if(q.has('talk'))chatToggle(p);if(q.has('map'))openMap(!mapOpen,p);if(q.has('rsp'))unstick(p);if(T.duck)inp.crawl=true;if(T.crouch)inp.crouch=true;if(p.tapBag){p.tapBag=false;inp.menu=true}}
+      const q=T.pressed;if(q.has('home')){pressEsc();return inp}if(q.has('emote'))openEmo(!emoOpen);if(q.has('alt'))touchAlt(p,inp);if(q.has('use'))inp.interact=true;if(q.has('tool'))inp.toolNext=true;if(q.has('mat'))inp.matNext=true;if(q.has('place'))inp.place=true;if(q.has('bag'))inp.menu=true;if(q.has('view'))inp.view=true;if(q.has('bomb'))inp.throw=true;if(q.has('torch'))inp.torch=true;if(q.has('talk'))chatToggle(p);if(q.has('map'))openMap(!mapOpen,p);if(q.has('rsp'))unstick(p);if(p.fly){if(T.crouch||T.duck){T.crouch=T.duck=false;const cb=document.querySelector('#touch .tb[data-b=crouch]');if(cb){cb.classList.remove('on');const sp=cb.querySelector('span');if(sp)sp.textContent='Crouch'}}if(T.held.crouch)inp.crouch=true} /* (flying: Crouch sinks while it's held; a crouch left switched on used to sink you all the way down and land you) */
+      else{if(T.duck)inp.crawl=true;if(T.crouch)inp.crouch=true}if(p.tapBag){p.tapBag=false;inp.menu=true}}
   }else{
     inp.f=k('KeyI')-k('KeyK');inp.turn=k('KeyL')-k('KeyJ');inp.look=k('KeyU')-k('KeyO');
     inp.jump=!!keys.KeyN;inp.sprint=!!keys.KeyP;inp.primary=!!keys.KeyH;inp.aim=!!keys.Quote;
@@ -6486,7 +6552,7 @@ const FHP={pbench:3,swing:4,slide:5,picnic:3,lamppost:4,pump:6,atable:2,lamp:1,l
 const FMETAL=new Set(['grail','pump','lamppost','swing','slide','plane','gsign','lswitch','fridge','stove','heater','locker','cabinet','cooler','aisle','checkout','toolrack','tub','hbed','sink','bsink','toilet','tvstand']),FCLOTH=new Set(['couch','armchair','rug','chairs']),FSOFT=new Set(['weeds','vine','plant']);
 function rayBox(o,d,b,max){let t0=0,t1=max;const O=[o.x,o.y,o.z],D=[d.x,d.y,d.z];for(let a=0;a<3;a++){const lo=b[a],hi=b[a+3];if(Math.abs(D[a])<1e-9){if(O[a]<lo||O[a]>hi)return -1;continue}
   let ta=(lo-O[a])/D[a],tb=(hi-O[a])/D[a];if(ta>tb){const q=ta;ta=tb;tb=q}if(ta>t0)t0=ta;if(tb<t1)t1=tb;if(t0>t1)return -1}return t0}
-const FLAT=new Set(['lane','xwalk','curb','pebbles','rdash','rwy','redge','lily']);
+const FLAT=new Set(['lane','xwalk','curb','pebbles','rdash','rwy','redge','lily','pline']);
 function decorRay(eye,dir,max){let best=null,bt=max;
   for(const sp of furnSpecs){const b=sp.bb;if(sp.gone||!b||FLAT.has(sp[0]))continue;if(Math.abs((b[0]+b[3])/2-eye.x)>max+3||Math.abs((b[2]+b[5])/2-eye.z)>max+3)continue;const t=rayBox(eye,dir,b,bt);if(t>=0&&t<bt){bt=t;best={sp,t}}}
   for(const bd of beds){const r=1.1,top=bd.bunk?1.95:bd.tent?1.3:.8,P=bd.pos;if(Math.abs(P.x-eye.x)>max+3||Math.abs(P.z-eye.z)>max+3)continue;const t=rayBox(eye,dir,[P.x-r,P.y,P.z-r,P.x+r,P.y+top,P.z+r],bt);if(t>=0&&t<bt){bt=t;best={bed:bd,t}}}
@@ -6818,7 +6884,8 @@ function updatePlayer(p,dt){
   else if(p.swim){p.vel.x*=.55;p.vel.z*=.55;p.vel.y=inp.jump?3:Math.max(p.vel.y,-1.6)}
   else if(inp.jump&&p.grounded){p.vel.y=8.2;p.grounded=false;p.airSprint=sprint}
   if(p.grounded&&p.vel.y<=0)p.airSprint=false;
-  p.onLadder=false;if(ladderAt(p)){p.vel.y=(inp.jump||inp.f>0)?3.4:inp.f<0?-3.4:-.5;p.grounded=true;p.onLadder=true}
+  p.onLadder=false;if(!p.fly&&ladderAt(p)){ // (flying past a ladder doesn't catch you)
+   p.vel.y=(inp.jump||inp.f>0)?3.4:inp.f<0?-3.4:-.5;p.grounded=true;p.onLadder=true}
   // flying over ground that hasn't loaded yet: straight through (outside the loaded area every block reads as bedrock, which pushed
   // fliers down); once it loads, anything you're inside lifts you out (flyFree)
   if(p.fly&&!chunkReadyAt(p.pos.x,p.pos.z)){p.pos.x+=p.vel.x*dt;p.pos.z+=p.vel.z*dt;p.pos.y=clamp(p.pos.y+p.vel.y*dt,VS,(H-3)*VS);p.grounded=false}
@@ -8426,7 +8493,8 @@ const T={aim:false,on:false,mx:0,my:0,held:{},pressed:new Set(),stick:null,look:
   // for 1.5 s it says Crawl (tap again to go prone); tap Jump in creative, and for 1.5 s it says Fly (or Land): tap again to toggle flying
   const TW=1500,cdRun=b=>{let i=b.querySelector('.cdb');if(!i){i=document.createElement('i');i.className='cdb';b.appendChild(i)} /* (the touch icons rebuild the buttons, so the bar is made when first needed) */i.style.transition='none';i.style.width='76%';void i.offsetWidth;i.style.transition='width '+TW+'ms linear';i.style.width='0'},
     cdStop=b=>{const i=b.querySelector('.cdb');if(i){i.style.transition='none';i.style.width='0'}},lab=(b,t)=>{const sp=b.querySelector('span');if(sp&&sp.textContent!==t)sp.textContent=t;b.setAttribute('aria-label',t);b.title=t;const ic={Crouch:'crouch',Crawl:'duck',Jump:'jump',Fly:'fly',Land:'land'}[t],im=b.querySelector('.ti');if(ic&&im){const u=tbIcon(ic);if(im.getAttribute('src')!==u)im.setAttribute('src',u)}};
-  function crouchTap(b){const now=performance.now();clearTimeout(T.cTo);
+  function crouchTap(b){const now=performance.now();clearTimeout(T.cTo);{const fp=players[0];if(fp&&fp.fly)return} // (flying: no toggling, it just sinks while held)
+   
     if(T.duck){T.duck=false;T.crouch=false;b.classList.remove('on');lab(b,'Crouch');cdStop(b)}
     else if(T.crouch&&now<(T.cWin||0)){T.crouch=false;T.duck=true;T.cWin=0;b.classList.add('on');lab(b,'Crawl');cdStop(b)}
     else if(T.crouch){T.crouch=false;b.classList.remove('on');lab(b,'Crouch');cdStop(b)}
