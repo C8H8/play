@@ -1266,14 +1266,14 @@ function townGrid(t,home,jit,faceSt,sq,ext){const r=mulberry(rhash(t.x0,t.z0,71)
       // corner, from a point on one side to a point on the other (both 26 to 44 blocks from the corner, on the streets' actual lines):
       // the block then has 5 corners and the corner cut off is a little 3-cornered island. A big block sometimes (about 1 in 3) gets a
       // street straight across from corner to corner instead, making two 3-cornered blocks
-      const add=(a,b)=>{const P=[a.slice(),b.slice()];t.st.push({p:P});t.seg.push([a[0],a[1],b[0],b[1],1])};
+      const add=(a,b,cc)=>{const P=[a.slice(),b.slice()];t.st.push(cc?{p:P,cc:1}:{p:P});t.seg.push([a[0],a[1],b[0],b[1],1])};
       const on=(key,fromStart,d)=>{const P=SK[key];if(!P)return null;const L=stLen(P),q=stAt(P,fromStart?d:L-d);return[q[0],q[1]]};
       for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const S4=['v'+i+','+j,'v'+(i+1)+','+j,'h'+j+','+i,'h'+(j+1)+','+i];if(S4.some(k=>!SK[k]))continue;
         const w=t.gx[i+1]-t.gx[i],d=t.gz[j+1]-t.gz[j],u=r();
         if(u<.3&&w>=72&&d>=72){if(r()<.5)add(Pt(i,j),Pt(i+1,j+1));else add(Pt(i+1,j),Pt(i,j+1))}
         else if(u<.7&&w>=60&&d>=60){const c=ri(4),mx=Math.min(44,Math.floor(Math.min(w,d)/2)-4),da=26+ri(Math.max(1,mx-25)),db=26+ri(Math.max(1,mx-25));
           // corner 0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right: the street along x at that edge, and the one along z
-          const hk=c<2?'h'+j+','+i:'h'+(j+1)+','+i,vk=c%2?'v'+(i+1)+','+j:'v'+i+','+j,a=on(hk,c%2===0,da),b=on(vk,c<2,db);if(a&&b)add(a,b)}}}}
+          const hk=c<2?'h'+j+','+i:'h'+(j+1)+','+i,vk=c%2?'v'+(i+1)+','+j:'v'+i+','+j,a=on(hk,c%2===0,da),b=on(vk,c<2,db);if(a&&b)add(a,b,1)}}}}
   else{
   for(let i=0;i<=nx;i++)for(let j=0;j<nz;j++)if(!t.cut.has('v'+i+','+j)){const a=Pt(i,j),b=Pt(i,j+1);t.seg.push([a[0],a[1],b[0],b[1],1])}
   for(let j=0;j<=nz;j++)for(let i=0;i<nx;i++)if(!t.cut.has('h'+j+','+i)){const a=Pt(i,j),b=Pt(i+1,j);t.seg.push([a[0],a[1],b[0],b[1],1])}}
@@ -1883,7 +1883,9 @@ function roadDecor(T){if(T.air)return;const y=(G+1)*VS,ys=(G+2)*VS,n=Math.round(
 // (20 blocks: an 11-stripe crossing, edge lines out at its sides), so the boulevard gets one set of paint, not two
 const TP_SEAM=[];
 function tpLines(t){const out=[];if(t.air||!t.seg)return out;
-  const src=t.st?t.st.map(S=>S.p):t.seg.filter(q=>q[4]).map(q=>[[q[0],q[1]],[q[2],q[3]]]);
+  // (layout 12: a street across a block's corner gets no paint of its own: the little island it cuts off is paved over, so it and the
+  // street it leaves are one stretch of road, and painting both drew two sets of lines side by side)
+  const src=t.st?t.st.filter(S=>!(S.cc&&(WORLD.sp|0)>=12)).map(S=>S.p):t.seg.filter(q=>q[4]).map(q=>[[q[0],q[1]],[q[2],q[3]]]);
   const cx=t.mb?(t.mb[0]+t.mb[2]+1)/2:null,cz=t.mb?(t.mb[1]+t.mb[3]+1)/2:null;
   for(const P of src){let p=P.map(v=>[t.x0+v[0],t.z0+v[1]]),hw=6;
     // (layout 12: the sidewalk strip between is paved too, so the street on the other side joins in: one road 35 blocks across,
