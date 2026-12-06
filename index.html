@@ -1766,6 +1766,7 @@ function* restOfRegion2Steps(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS
   // campsites: abandoned ones (a crate and a cold fire pit) and, later, bandit camps
   for(let i=0,t=0;i<2&&t<60;t++){const x=RI(X0+20,X1-21),z=RI(Z0+20,Z1-21);if(inTown(x,z)||townDist(x,z)<30)continue;const ty=topY(x,z);if(ty!==hm(x,z)||woodBase(get(x,ty,z))===B.LEAF)continue;
     campSpecs.push([x,z,0,rng()<.4?1:0]);i++}
+  treeHouseClear(X0,Z0,X1,Z1); // (no leaves or branches left inside buildings)
   yield;for(const T of mine)roadDecor(T); // last, so older saves' broken-decor indices still line up
   if((WORLD.sp|0)>=10){for(const T of mine)if(!T.air&&T.gx)yield* townLift(T)}else if((WORLD.sp|0)>=9)for(const T of mine)if(!T.air&&T.gx)yield* townHills(T);
   milBase(Rg); // after everything, on its own random stream, so it never shifts what older saves remember
@@ -2629,11 +2630,25 @@ function airport(T){const g=G,X=T.x0,Z=T.z0,rn=mulberry(rhash(X,Z,77)),livery=[0
   for(let i=0;i<14;i++){const x=R(X,T.x1)*VS,z=R(Z,T.z1)*VS;splat({x,y:topW(x,z),z},R(.6,1.6))}}
 // which tree grows here: pines on high ground and in their own stands, birch groves, maples scattered through, oak elsewhere
 function treeSpecies(x,y,z){const st=h3(x>>5,7711,z>>5),r=h3(x,7712,z);if(y>G+14)return r<.7?2:r<.85?1:0;if(st<.22)return r<.75?2:0;if(st<.4)return r<.7?1:0;if(st<.5)return r<.6?3:0;return r<.12?3:r<.2?1:0}
+// the leaf and limb cells trees have put down while this region generates, and the clean-up after its buildings and trees are all in:
+// in every building's footprint, any of those cells under the building's roof (below the highest block in that column that isn't
+// tree) goes back to air, so a tree that grew into a house (or had a house built round it) leaves no leaves or branches indoors. Nothing
+// here draws random numbers, so the rest of the world generates exactly as before
+const TREE_CELLS=new Set();
+function treeHouseClear(X0,Z0,X1,Z1){
+  // this area's buildings, and the neighbours' near its edge (trees here can reach into them, and theirs into ours)
+  const HS=homes.slice();for(const Rg of regions.values())if(Rg.live&&Rg.spec&&Rg.spec.homes)for(const h of Rg.spec.homes)if(h.x1>=X0-12&&h.x0<=X1+12&&h.z1>=Z0-12&&h.z0<=Z1+12&&!HS.includes(h))HS.push(h);
+  const tc=(b,k)=>TREE_CELLS.has(k)||woodBase(b)===B.LEAF||LEAF_IDS.has(b); // (a leaf block is a tree's whoever planted it; a limb only if a tree here put it)
+  for(const h of HS){const g=h.g|0;for(let x=h.x0;x<=h.x1;x++)for(let z=h.z0;z<=h.z1;z++){if(!inB(x,g+1,z))continue;let roof=-1;
+      for(let y=g+1;y<Math.min(H,g+90);y++){const b=get(x,y,z);if(b&&b!==255&&!tc(b,vi(x,y,z)))roof=y}
+      for(let y=g+1;y<roof;y++){const k=vi(x,y,z),b=get(x,y,z);if(b&&b!==255&&tc(b,k)){setv(x,y,z,0);BWOOD.delete(k)}}}}
+  TREE_CELLS.clear()}
+const LEAF_IDS=new Set([B.LEAF,...WOODS.map(w=>w.leaf)]);
 function tree(x,z){
   {const t=topY(x,z),tb=get(x,t,z);if(tb>=23&&tb<=25)setv(x,t,z,B.GRASS)}
   // three sizes: young (25 cm stem, thin limbs, small crown), normal (log trunk) and old (1 m trunk of 2x2 logs, flared roots, heavy limbs)
   const h=topY(x,z),sp=treeSpecies(x,h,z),TW=sp?WOODS[sp-1]:null,LOGB=TW?TW.log:B.LOG,LEAFB=TW?TW.leaf:B.LEAF;
-  const put=(a,b,c,v)=>{if(get(a,b,c)===0)setv(a,b,c,v)},tag=(a,b,c)=>{const k=vi(a,b,c);if(sp)BWOOD.set(k,sp);else BWOOD.delete(k)},putB=(a,b,c,v)=>{setv(a,b,c,v);tag(a,b,c)};
+  const put=(a,b,c,v)=>{if(get(a,b,c)===0){setv(a,b,c,v);TREE_CELLS.add(vi(a,b,c))}},tag=(a,b,c)=>{const k=vi(a,b,c);if(sp)BWOOD.set(k,sp);else BWOOD.delete(k)},putB=(a,b,c,v)=>{setv(a,b,c,v);tag(a,b,c);TREE_CELLS.add(vi(a,b,c))};
   // pine: a tall straight log trunk under a cone of needles, ring after ring narrowing to a spike
   if(sp===2){const th=RI(11,16),dead=rng()<.15;for(let i=1;i<=th;i++)setv(x,h+i,z,LOGB);if(dead){put(x,h+th+1,z,235);tag(x,h+th+1,z);return}
     const y0=h+Math.max(3,Math.round(th*.3)),top=h+th+2;
@@ -2664,7 +2679,7 @@ function tree(x,z){
   // crowns: oak round, birch narrow and tall, maple broad and low
   const R2=(kind===0?8:kind===1?20:34)*(sp===1?.6:sp===3?1.35:1),RX=kind===2||sp===3?6:4,ox=kind===2?.5:0,VY=sp===1?.75:sp===3?2.2:1.6;
   for(let dx=-RX;dx<=RX+(kind===2?1:0);dx++)for(let dy=-2;dy<=(kind===2?5:4);dy++)for(let dz=-RX;dz<=RX+(kind===2?1:0);dz++){
-    const ex=dx-ox,ez=dz-ox;if(ex*ex+dy*dy*VY+ez*ez<R2&&rng()<.85&&get(x+dx,h+th+dy,z+dz)===0)setv(x+dx,h+th+dy,z+dz,LEAFB)}
+    const ex=dx-ox,ez=dz-ox;if(ex*ex+dy*dy*VY+ez*ez<R2&&rng()<.85&&get(x+dx,h+th+dy,z+dz)===0){setv(x+dx,h+th+dy,z+dz,LEAFB);TREE_CELLS.add(vi(x+dx,h+th+dy,z+dz))}}
 }
 
 // ---------------- renderer + scene
@@ -11491,7 +11506,7 @@ const baseObjs=new Set();
 const RLE_MAX=64;let lruT=0;
 const SPEC_KEYS=['winSpecs','homes','crateSpots','carSpots','indoorSpots','doorSpecs','sewerSpots','manholes','caveSpots','bedSpecs','furnSpecs','paintRooms','signSpecs','campSpecs','milSpecs'];
 const SCRATCH={winSpecs,homes,crateSpots,carSpots,indoorSpots,doorSpecs,sewerSpots,manholes,caveSpots,bedSpecs,furnSpecs,paintRooms,signSpecs,campSpecs,milSpecs};
-function clearScratch(){for(const k of SPEC_KEYS)SCRATCH[k].length=0}
+function clearScratch(){for(const k of SPEC_KEYS)SCRATCH[k].length=0;TREE_CELLS.clear()}
 const scrSave=()=>{const o={};for(const k of SPEC_KEYS)o[k]=SCRATCH[k].slice();return o},scrLoad=o=>{for(const k of SPEC_KEYS){const a=SCRATCH[k];a.length=0;if(o)for(const e of o[k])a.push(e)}};
 // tier-2 codec: (1) ores are placed by a hash, so cells where the hash predicts ore are written as plain stone and restored on decode,
 // which turns noisy stone layers into uniform runs; (2) an LZ4-style compressor squeezes the rows; (3) heights are recomputed from noise, not stored
