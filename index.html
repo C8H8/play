@@ -1438,6 +1438,20 @@ function townOffAt(x,z){x=wrapV(x);z=wrapV(z);const big=(vnoise(x/110,z/110)-.38
   const ad=airDist(x,z);if(ad<60)f*=Math.max(0,ad-10)/50;
   const sd=Math.hypot(x-spawn.x/VS,z-spawn.z/VS);if(sd<140){const k=Math.max(0,Math.min(1,(sd-60)/80));f*=k*k*(3-2*k)}
   return Math.max(0,f)}
+// layout 19 ponds: each is one basin round its own centre (a point on a 90-block grid, jittered), 9 to 16 blocks out to its water's
+// edge with a wobbly shore, its water at one level (the land's level at its centre), the land easing down to it over 6 to 18 blocks
+// round it (wider where it has further to come down). Only in a hollow in low ground, away from towns, mountains and rivers; none
+// reaches another
+function rimAt(cx,cz){const wd=Math.min(1,townDist90(cx,cz)/50);return G+(wd<1?(1-wd)*townOffAt(cx,cz)+wd*(vnoise(cx/110,cz/110)-.38)*34:(vnoise(cx/110,cz/110)-.38)*34)}
+const POND_C=new Map();
+function pond19(x,z){const X=Math.round(x/90),Z=Math.round(z/90),key=X+','+Z+','+towns.length; // (keyed by how many towns are planned: their distance decides it)
+  let P=POND_C.get(key);
+  if(P===undefined){P=null;const hv=h3(X,5151,Z);if(hv>=.45){const cx=X*90+(h3(X,5152,Z)-.5)*20,cz=Z*90+(h3(X,5153,Z)-.5)*20,R_=9+(hv-.45)/.55*7,dc=townDist90(cx,cz),
+      mmc=Math.max(0,(vnoise(cx/520+31,cz/520-17)-.52)/.48)*Math.min(1,dc/90),wx=cx+vnoise(cx/90,cz/90)*60,wz=cz+vnoise(cx/90+40,cz/90+40)*60,rnc=Math.abs(vnoise(wx/300+77,wz/300-13)-.5);
+      if(vnoise(cx/110,cz/110)<.56&&dc>R_+26&&mmc<.02&&rnc>.11){const rim=Math.floor(rimAt(cx,cz)),o=R_+12; // (only in a hollow or on level ground: no side of the land round it more than a block and a half lower, so never on a slope)
+        if([[o,0],[-o,0],[0,o],[0,-o],[o*.7,o*.7],[-o*.7,o*.7],[o*.7,-o*.7],[-o*.7,-o*.7]].every(([a,b])=>rimAt(cx+a,cz+b)>=rim-1.5))P={cx,cz,R:R_,rim}}}
+    if(POND_C.size>4000)POND_C.clear();POND_C.set(key,P)}
+  if(!P)return null;const wx=x+(vnoise(x/18+7,z/18+3)-.5)*10,wz=z+(vnoise(x/18-5,z/18+9)-.5)*10,dd=Math.hypot(wx-P.cx,wz-P.cz);return dd>P.R+18?null:{dd,R:P.R,rim:P.rim}}
 function natH(x,z){x=wrapV(x);z=wrapV(z);const d=townDist90(x,z),far=Math.min(1,d/16),wide=Math.min(1,d/50),L10=(WORLD.sp|0)>=10;
   // (layout 10: near towns the big hills ease into the town's own ground instead of being flattened)
   let hf=G+(fbm(x/2,z/2)-.42)*26*far+(L10&&wide<1?(1-wide)*townOffAt(x,z)+wide*(vnoise(x/110,z/110)-.38)*34:(vnoise(x/110,z/110)-.38)*34*wide);
@@ -1446,13 +1460,19 @@ function natH(x,z){x=wrapV(x);z=wrapV(z);const d=townDist90(x,z),far=Math.min(1,
   let wl=0,rv=0,pond=0,rCap=Infinity;
   // rivers: the zero line of a warped noise field, so they meander; they stay out of towns and fade out in the mountains
   const wx=x+vnoise(x/90,z/90)*60,wz=z+vnoise(x/90+40,z/90+40)*60,rn=Math.abs(vnoise(wx/300+77,wz/300-13)-.5);
-  const rF=Math.min(1,d/12)*(1-Math.min(1,mm*2)),L17=(WORLD.sp|0)>=17;rv=Math.max(0,1-rn/.03)*rF;
+  const rF=Math.min(1,d/12)*(1-Math.min(1,mm*2)),L17=(WORLD.sp|0)>=17,L19=(WORLD.sp|0)>=19;
+  // (layout 19: a river's width follows the land, narrow in the hills and wider in the lowlands, the way rivers grow downstream; and
+  // in low basins (and where it reaches a town, instead of thinning out to nothing at its edge) it opens out into a lake on its course,
+  // at the river's own level and deeper in the middle)
+  let rw=.03,Lk=0;if(L19){const lo=Math.max(0,Math.min(1,(.5-vnoise(x/110,z/110))/.25)),lb=vnoise(x/160+51,z/160-88),bl=Math.max(0,Math.min(1,(lb-.55)/.15)),lt=Math.max(0,Math.min(1,1-(d-12)/45));
+    Lk=Math.max(bl*bl*(3-2*bl)*(.35+.65*lo),lt*lt*.8);rw=.03*(.7+.8*lo)+.07*Lk}
+  rv=Math.max(0,1-rn/rw)*rF;
   // (layout 17: the banks are measured from the water's edge (rE, where the river's strength reaches a quarter): a block over the
   // water there, then rising steadily away from it, steeper first and gentler after, with no point where they stop dead (the old
   // cap stopped where the river's reach ended and cut higher ground off in a cliff, and where the river thins out in hills and
   // mountains the water ran in a gorge). Where the river fades out toward towns and mountains its edge moves off and the cap with it)
-  if(L17){const rE=.03*(1-.25/Math.max(rF,.25)),q=Math.max(0,rn-rE),C=WL+1+160*Math.min(q,.03)+80*Math.max(0,q-.03)+4000*Math.max(0,q-.06)**2+Math.max(0,.25-rF)*24+Math.max(0,Math.min(1,mm*2)-.75)*320;rCap=C; // (where no water's left (right by towns, in mountains) the cap lifts away steadily; and further from the river it climbs ever faster, out of the way of hills and mountains)
-    if(rv>.25){hf=Math.min(hf,WL-1-rv*3.2);wl=WL}else{if(hf>C)hf=C;
+  if(L17){const rE=rw*(1-.25/Math.max(rF,.25)),q=Math.max(0,rn-rE),C=WL+1+160*Math.min(q,.03)+80*Math.max(0,q-.03)+4000*Math.max(0,q-.06)**2+Math.max(0,.25-rF)*24+Math.max(0,Math.min(1,mm*2)-.75)*320;rCap=C; // (where no water's left (right by towns, in mountains) the cap lifts away steadily; and further from the river it climbs ever faster, out of the way of hills and mountains)
+    if(rv>.25){hf=Math.min(hf,WL-1-rv*3.2*(1+Lk*1.5));wl=WL}else{if(hf>C)hf=C;
     // (and low ground beside it rises to the bank's level (a block over the water) gradually, over several blocks, not all at once)
     if(hf<WL+1){const e=Math.max(0,Math.min(1,1-q/.0375)),s=e*e*(3-2*e);hf+=(WL+1-hf)*s*Math.min(1,rF/.25)}}}
   else if(rv>0){const bed=WL-1-rv*3.2,bank=Math.min(hf,WL+1+(1-rv)*6);hf=rv>.25?Math.min(hf,bed):Math.max(WL+1,Math.min(hf,bank));if(rv>.25)wl=WL} // the banks are never below the water
@@ -1461,8 +1481,9 @@ function natH(x,z){x=wrapV(x);z=wrapV(z);const d=townDist90(x,z),far=Math.min(1,
   // (layout 17: round a pond the ground eases to its rim over a few blocks, instead of jumping to the rim's level at the pond's edge)
   // (and a pond fades out where a river's bank would be lower than its rim, so it never lifts the bank or sits above the river)
   // (ponds also fade out over 15 m toward a town, not 4 m, so that fade is no step either)
-  const pf17=L17?Math.min(1,Math.max(0,(d-14)/30))*Math.max(0,1-mm/.1):0;
-  if(L17&&pn>.68&&pf17>0&&!wl){const rim=Math.floor(G+(L10&&wide<1?(1-wide)*townOffAt(x,z)+wide*(vnoise(x/110,z/110)-.38)*34:(vnoise(x/110,z/110)-.38)*34*wide)),pf2=pf17*Math.max(0,Math.min(1,(rCap-rim-1)/4)),k=Math.max(0,(pn-.76)/.24*pf2);pond=k;
+  const pf17=L17?Math.min(1,Math.max(0,(d-14)/30))*Math.max(0,1-mm/.1)*1:0;
+  if(L19){const Q=!wl&&pond19(x,z);if(Q){if(Q.dd<Q.R){const k=1-Q.dd/Q.R;pond=Math.max(.01,k);hf=Math.min(hf,Q.rim-1-k*4);wl=Q.rim}else{const Wd=Math.max(6,Math.min(18,(hf-Q.rim-1)/.6)),t=1-(Q.dd-Q.R)/Wd;if(t>0){const sm_=t*t*(3-2*t);hf+=(Q.rim+1-hf)*sm_}}}}
+  else if(L17&&pn>.68&&pf17>0&&!wl){const rim=Math.floor(G+(L10&&wide<1?(1-wide)*townOffAt(x,z)+wide*(vnoise(x/110,z/110)-.38)*34:(vnoise(x/110,z/110)-.38)*34*wide)),pf2=pf17*Math.max(0,Math.min(1,(rCap-rim-1)/4)),k=Math.max(0,(pn-.76)/.24*pf2);pond=k;
     if(pf2<=0){}else if(k>.18){hf=Math.min(hf,rim-1-k*4);wl=rim}else{const t=Math.min(1,(pn-.68)/.1232),sm_=t*t*(3-2*t);hf+=(rim+1-hf)*sm_*Math.min(1,pf2/.18)}}
   else if(!L17&&pn>.76&&pf>0&&!wl){const k=(pn-.76)/.24*pf, /* fading out towards towns and mountains, so a pond always ends in its rim */rim=Math.floor(G+(L10&&wide<1?(1-wide)*townOffAt(x,z)+wide*(vnoise(x/110,z/110)-.38)*34:(vnoise(x/110,z/110)-.38)*34*wide));pond=k;
     if(k>.18){hf=Math.min(hf,rim-1-k*4);wl=rim}else hf=rim+1} // the pond's rim stands a block over its water level (which drifts by a block across a pond), never below it
@@ -2863,7 +2884,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.17';
+const GAME_VER='v21.18';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
@@ -6456,13 +6477,13 @@ const SEASON_DAYS=3,SEASONS=['Spring','Summer','Autumn','Winter'];
 // sp: the world layout. 1: structures spaced further apart. 2: also towns in nearly every region, fewer military bases, and every region
 // of the window gets its towns. 3: also towns with streets laid out their own way (townGrid). 4: also their crossings moved off the plan, so streets lean. 5: also every building faces its street. 6: also inner streets bend. 7: also blocks with 3 and 5 corners. 8: also about three times the parked cars. 9: also hilly towns (townHills). 10: instead, towns follow the land (townOffAt, townLift). 11: also bigger towns, further apart, and cities four regions big (sAnchor, metroOf). New worlds get the newest; a world keeps the layout it was made with,
 // so its saved changes stay where they belong
-const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:18,genSp:18};
+const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:19,genSp:19};
 const realSeason=()=>{const m=new Date().getMonth();return m>=2&&m<=4?0:m>=5&&m<=7?1:m>=8&&m<=10?2:3};
 const seasonOf=d=>(WORLD.sb+Math.floor((d-1)/SEASON_DAYS))%4;
 const worldSeasonStart=()=>{WORLD.sb=WORLD.realSeason?realSeason():1};worldSeasonStart();
 let curSeason=-1;
 function applySeason(force){const s=seasonOf(day);if(s===curSeason&&!force)return;const first=curSeason<0;curSeason=s;drawSeason(s);atlas.needsUpdate=true;buildAtlasLevels();drawGrassTex(s);grassMat.visible=SEAS.snow<.45;
-  if(!WX.lock){if(WX.type==='snow'&&s!==3)WX.type='rain';if(s===3&&WX.type!=='snow')WX.type='snow'}
+  if(!WX.lock){if(WX.type==='snow'&&s!==3)WX.type='rain';if(s===3&&WX.type!=='snow'&&!WX.no.has('snow'))WX.type='snow';if(WX.no.has(WX.type)){WX.amt=Math.min(WX.amt,.05);WX.target=0}}
   if(!first&&running)msg(null,['Spring thaw. The ground is green again.','Summer. Long, hot days.','Autumn. The leaves are turning.','Winter has come. Stay warm.'][s])}
 // what the seasons leave lying about, each 0..1: snow builds up while it snows in winter and melts away after; water freezes over
 // in winter (solid to walk and drive on once it's set) and thaws in spring; leaves pile up under the trees through autumn and rot
@@ -6529,12 +6550,14 @@ function seasonTick(dt){const s=seasonOf(day),p=players[0];
   LPB.show(LP.length)}
 // rain comes in five levels (rain1..rain5 when set from the menus; natural rain picks its own strength). Level 5 is a downpour that
 // starts a flash flood: muddy water rising over low ground (WX.flood, 0..1), which drains away slowly once it eases
-const WX={type:'clear',amt:0,target:0,t:40,wind:.5,flash:0,wet:0,flood:0};
+const WX={type:'clear',amt:0,target:0,t:40,wind:.5,flash:0,wet:0,flood:0,no:new Set()}; // (no: kinds natural weather never brings, the world's setting)
 const RAIN_LV=[0,.22,.42,.62,.82,1],wxLevel=()=>{const L=WX.lock;return L&&/^rain[1-5]$/.test(L)?+L[4]:0};
 function updateWeather(dt){
   if(WX.lock){const L=WX.lock,rl=wxLevel();WX.type=L==='clear'?WX.type:rl?'rain':L;WX.target=L==='clear'?0:rl?RAIN_LV[rl]:L==='storm'?1:L==='fog'?.85:.8;WX.t=60;WX.wind=L==='storm'?(WX.wind||3):WX.wind}
   else{WX.t-=dt;}if(!WX.lock&&WX.t<=0){WX.t=R(70,200);const s=Math.max(0,curSeason),ch=[.45,.22,.42,.6][s];
-    if(rng()<ch){WX.type=s===3?'snow':rng()<.25?'fog':(rng()<(s===1?.5:.3)?'storm':'rain');WX.target=WX.type==='storm'?R(.75,1):R(.45,1)}else WX.target=0;WX.wind=WX.type==='storm'?R(-5,5):R(-2.5,2.5)}
+    // (the world's blacklist (WX.no): those kinds never come; winter without snow gets the others; with none left it stays clear)
+    if(rng()<ch){const no=WX.no,sp=s===1?.5:.3,W_=(s===3&&!no.has('snow')?[['snow',1]]:[['fog',.25],['storm',.75*sp],['rain',.75*(1-sp)]]).filter(e=>!no.has(e[0]));
+      if(W_.length){let u=rng()*W_.reduce((a,e)=>a+e[1],0),t=W_[0][0];for(const e of W_){if((u-=e[1])<=0){t=e[0];break}}WX.type=t;WX.target=t==='storm'?R(.75,1):R(.45,1)}else WX.target=0}else WX.target=0;WX.wind=WX.type==='storm'?R(-5,5):R(-2.5,2.5)}
   WX.amt+=(WX.target-WX.amt)*Math.min(1,dt*.12);
   WX.flash=Math.max(0,WX.flash-dt*4);
   WX.flood=clamp(WX.flood+(wxLevel()===5&&WX.amt>.8?dt/90:-dt/240),0,1);
@@ -11926,7 +11949,7 @@ function* resetWorldSteps(ns){
   // road paint from whatever world was here before (the start screen's preview world, the last game) goes too: the regions are dropped
   // without unloading them, so their paint stayed in the tiles and showed on the new world's streets as a second set of lines
   paintTiles.clear();paintSlots.clear();paintTouched.clear();paintNext=1;paintIdxD.fill(0);paintIdx.needsUpdate=true;
-  clearScratch();for(const k in KIND)KIND[k].used=null;stashes=[];roomIdx.clear();regions.clear();planCache.clear();RACE_T=null;RANGE_S=null;WORLD.genRace=!!WORLD.race;WORLD.genRange=WORLD.range|0;WORLD.genSp=WORLD.sp|0;if(typeof linkCache!=='undefined')linkCache.clear();if(typeof linkRawCache!=='undefined')linkRawCache.clear();if(typeof linkInCache!=='undefined')linkInCache.clear();winQ=[];winTarget=null;winNew=[];pendR.clear();ENCQ.length=0;roster.length=0;rosterNames.clear();
+  clearScratch();for(const k in KIND)KIND[k].used=null;stashes=[];roomIdx.clear();regions.clear();planCache.clear();RACE_T=null;RANGE_S=null;WORLD.genRace=!!WORLD.race;WORLD.genRange=WORLD.range|0;WORLD.genSp=WORLD.sp|0;if(typeof linkCache!=='undefined')linkCache.clear();if(typeof linkRawCache!=='undefined')linkRawCache.clear();if(typeof linkInCache!=='undefined')linkInCache.clear();if(typeof POND_C!=='undefined')POND_C.clear();winQ=[];winTarget=null;winNew=[];pendR.clear();ENCQ.length=0;roster.length=0;rosterNames.clear();
   pLife.fill(0);pPos.fill(-100);blockDmg.clear();vox.fill(0);hmap.fill(0);
   seed=ns|0;rng=mulberry(seed);kills=0;day=1;tDay=.08;
   yield* worldInitSteps();
@@ -12088,7 +12111,7 @@ function withSeed(ns,then){if(genBusy){LS.wait=()=>withSeed(ns,then);return}cons
   genShow(0);setTimeout(()=>genRun(genAll(false,ns),()=>{setMsg('');cacheStats();btns.forEach(b=>b.disabled=false);then()}),40)}
 function readSeed(){const v=$('#seedIn').value.trim();if(!v)return seed;if(/^-?\d+$/.test(v))return +v|0;let h=2166136261;for(const c of v)h=Math.imul(h^c.charCodeAt(0),16777619);return h|0}
 let startRace=false,startNpcv=false;
-function play(n){try{if(!nwGave&&!loadingSave&&WORLD.slot){slotNameSet(WORLD.slot,randWorldName());renderSlots()}}catch(e){}nwGave=false;try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=18;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
+function play(n){try{if(!nwGave&&!loadingSave&&WORLD.slot){slotNameSet(WORLD.slot,randWorldName());renderSlots()}}catch(e){}nwGave=false;try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=19;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
 function play2(n){const ns=readSeed();try{localStorage.setItem('deadground-seed',String(ns))}catch(e){}withSeed(ns,()=>{loadingSave=false;startGame(n);try{slotTimeApply(WORLD.slot)}catch(e){}})}
 function loadState(st){WORLD.sp=st.sp|0;WORLD.npcv=!!st.npcv;WORLD.race=!!st.race;WORLD.range=st.range|0;withSeed(st.seed,()=>{lsSet(2,0,'Loading your save into the world…');loadingSave=true;startGame(st._pl||Math.max(1,st.p.length));applyState(st);
   // a second player the save doesn't have starts right beside the first
@@ -12172,20 +12195,20 @@ $('#bRand').onclick=()=>{$('#seedIn').value=String((Math.random()*1e9)|0)};
 function slotTimeGet(n){try{return JSON.parse(localStorage.getItem('deadground-slottime')||'[]')[n-1]||{}}catch(e){return{}}}
 function slotTimeSet(n,v){let a=[];try{a=JSON.parse(localStorage.getItem('deadground-slottime')||'[]')}catch(e){}a[n-1]=v;localStorage.setItem('deadground-slottime',JSON.stringify(a))}
 // a world's weather setting: natural, or always one kind (the same lock the creative menu sets), applied each time it starts or loads
-function wxApply(v){WX.lock=v||null;if(WX.lock&&WX.lock!=='clear')WX.type=/^rain/.test(WX.lock)?'rain':WX.lock;if(!WX.lock)WX.t=0;try{const m=$('#mWx');if(m)m.value=/^rain/.test(v||'')?'rain':(v||'')}catch(e){}}
-function slotTimeApply(n){const o=slotTimeGet(n);let ch=false;wxApply(o.wx||'');
+function wxApply(v,no){WX.no=new Set(no||[]);if(!v&&WX.no.has(WX.type))WX.target=0;WX.lock=v||null;if(WX.lock&&WX.lock!=='clear')WX.type=/^rain/.test(WX.lock)?'rain':WX.lock;if(!WX.lock)WX.t=0;try{const m=$('#mWx');if(m)m.value=/^rain/.test(v||'')?'rain':(v||'')}catch(e){}}
+function slotTimeApply(n){const o=slotTimeGet(n);let ch=false;wxApply(o.wx||'',o.wxNo);
   if(o.season!=null&&o.season!=='keep'){const tgt=o.season==='real'?realSeason():+o.season;WORLD.sb=((tgt-Math.floor((day-1)/SEASON_DAYS))%4+4)%4;WORLD.realSeason=o.season==='real';ch=true}
   if(o.time!=null&&o.time!=='keep'){tDay=+o.time;try{updSky()}catch(e){}}
   if(ch){try{curSeason=-1;applySeason(true)}catch(e){}}
   // one-off choices are used up; "real" stays
-  if(o.time!=null&&o.time!=='keep'||o.season!=null&&o.season!=='keep'&&o.season!=='real')slotTimeSet(n,{season:o.season==='real'?'real':'keep',time:'keep',wx:o.wx||''})}
+  if(o.time!=null&&o.time!=='keep'||o.season!=null&&o.season!=='keep'&&o.season!=='real')slotTimeSet(n,{season:o.season==='real'?'real':'keep',time:'keep',wx:o.wx||'',wxNo:o.wxNo||[]})}
 function editDlg(n){const d=$('#edDlg'),e=slotMeta()[n-1],o=slotTimeGet(n),t=slotTheme(n);
   $('#edTitle').textContent=slotName(n);$('#edInfo').textContent=e?`Day ${e.day} · ${e.mode} · saved ${slotAgo(e.t)}`:'Empty: these settings are used when a new world starts here';
   $('#edName').value=slotName(n);$('#edSeed').value=e?String(e.seed):'';$('#edSeedRow').classList.toggle('hidden',!e);$('#edCol').value=t.c;$('#edColNote').textContent='';$('#edCol').onchange=()=>{const el=$('#edCol'),v=el.value,sv=slotColSafe(v,t.c);el.value=sv;$('#edColNote').textContent=sv!==v.toLowerCase()?'Brightened a little so it stays easy to see':''};$('#edBg').innerHTML=Object.entries(SLOT_BGS).map(([k,v])=>`<option value="${k}">${v[0]}</option>`).join('');$('#edBg').value=t.bg;
-  $('#edSeason').value=o.season||(e?'keep':'real');$('#edWx').value=o.wx||'';$('#edTime').value=o.time||'keep';$('#edDel').classList.remove('hidden');
+  $('#edSeason').value=o.season||(e?'keep':'real');$('#edWx').value=o.wx||'';$('#edWxNo').set(o.wxNo);$('#edTime').value=o.time||'keep';$('#edDel').classList.remove('hidden');
   const close=()=>d.classList.add('hidden');$('#edX').onclick=close;{const im=$('#edOk img');if(im&&!im.src)im.src=saveIcoC()}d.onclick=ev=>{if(ev.target===d)close()};
   $('#edName').onkeydown=ev=>ev.stopPropagation();
-  $('#edOk').onclick=()=>{slotNameSet(n,$('#edName').value);slotThemeSet(n,{c:slotColSafe($('#edCol').value,t.c),bg:$('#edBg').value});const sv=$('#edSeason').value;slotTimeSet(n,{season:sv,time:$('#edTime').value,wx:$('#edWx').value});if(running&&WORLD.slot===n)wxApply($('#edWx').value);
+  $('#edOk').onclick=()=>{slotNameSet(n,$('#edName').value);slotThemeSet(n,{c:slotColSafe($('#edCol').value,t.c),bg:$('#edBg').value});const sv=$('#edSeason').value;slotTimeSet(n,{season:sv,time:$('#edTime').value,wx:$('#edWx').value,wxNo:$('#edWxNo').get()});if(running&&WORLD.slot===n)wxApply($('#edWx').value,$('#edWxNo').get());
     // a new world in this slot starts in the real season, or in summer
     if(!e){const pp=JSON.parse(localStorage.getItem('deadground-slotrs')||'[1,1,1]');pp[n-1]=sv==='keep'||sv==='real'?1:0;localStorage.setItem('deadground-slotrs',JSON.stringify(pp))}
     close();renderSlots()};
@@ -12219,10 +12242,18 @@ function newDlg(slot){const d=$('#newDlg'),m=slotMeta();
   const T=$('#nwType');T.value=slot===2&&!m[1]?'race':slot===1&&!m[0]?'apoc':(T.value||'apoc');nwNamed=false;$('#nwName').value=randWorldName();
   $('#nwMode').value='s';$('#nwPl').value='1';{const o=$('#nwSeason').options[0];o.textContent=`Today's season (${['spring','summer','autumn','winter'][realSeason()]})`;o.title='Follows the calendar';$('#nwSeason').value='real'}$('#nwSeed').value=String((Math.random()*1e9)|0);
   // the presets from Settings (World presets): type, mode, weather, season, and a seed if one is set (else a random one)
-  {const o=window.nwPreset?window.nwPreset():{};if(o.type)T.value=o.type;if(o.mode)$('#nwMode').value=o.mode;$('#nwWx').value=o.wx||'';if(o.season)$('#nwSeason').value=o.season;if(o.seed)$('#nwSeed').value=o.seed}
+  {const o=window.nwPreset?window.nwPreset():{};if(o.type)T.value=o.type;if(o.mode)$('#nwMode').value=o.mode;$('#nwWx').value=o.wx||'';$('#nwWxNo').set(o.wxNo);if(o.season)$('#nwSeason').value=o.season;if(o.seed)$('#nwSeed').value=o.seed}
   nwWarn();d.classList.remove('hidden');setTimeout(()=>$('#nwName').focus(),30)}
 function nwWarn(){const n=+$('#nwSlot').value,e=slotMeta()[n-1];$('#nwWarn').textContent=e?`Slot ${n} has a saved world (${slotName(n)}, day ${e.day}): it will be replaced when the new one saves.`:''}
 $('#bNew').onclick=()=>newDlg(0);
+// ---- a world's weather blacklist: with natural weather, ticked kinds never come (shown only while Weather is natural)
+const WX_NAT=[['rain','Rain'],['storm','Storms'],['fog','Fog'],['snow','Snow']];
+function wxNoUI(sel,id){const box=document.createElement('div');box.id=id;box.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;margin:0 0 12px';
+  const t=document.createElement('div');t.textContent='Natural weather never brings';t.style.cssText='grid-column:1/-1;font-size:16px;color:#a9a393';box.appendChild(t);
+  for(const[k,nm]of WX_NAT){const l=document.createElement('label');l.style.cssText='display:flex;align-items:center;gap:8px;width:auto;cursor:pointer;white-space:nowrap';const c=document.createElement('input');c.type='checkbox';c.className='pxChk';c.value=k;l.append(c,nm);box.appendChild(l)}
+  const sync=()=>box.classList.toggle('hidden',!!sel.value);sel.addEventListener('change',sync);
+  box.get=()=>[...box.querySelectorAll('input:checked')].map(c=>c.value);box.set=a=>{for(const c of box.querySelectorAll('input'))c.checked=(a||[]).includes(c.value);sync()};box.set([]);return box}
+for(const[s_,id]of[['#nwWx','nwWxNo'],['#edWx','edWxNo']]){const sel=$(s_);if(sel)(sel.closest('.row')||sel.parentNode).after(wxNoUI(sel,id))}
 // ---- Settings → World presets: how Create new world starts out (its own choices, copied from the Create box so they always match).
 // Saved as soon as they change; a blank seed means a random one each time; every new world still gets a random name
 {const K='deadground-nwpreset',get=()=>{try{return JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(e){return{}}},put=o=>{try{localStorage.setItem(K,JSON.stringify(o))}catch(e){}};
@@ -12232,10 +12263,11 @@ $('#bNew').onclick=()=>newDlg(0);
   const row=(lab,src,id)=>{const l=document.createElement('label');l.appendChild(document.createTextNode(lab));const e=document.createElement('select');e.id=id;e.innerHTML=$(src).innerHTML;l.appendChild(e);box.appendChild(l);return e};
   const sT=row('World type','#nwType','prType'),sM=row('Mode','#nwMode','prMode'),sW=row('Weather','#nwWx','prWx'),sS=row('Season','#nwSeason','prSeason');
   {const o=sS.options[0];if(o)o.textContent="Today's season, following the calendar"}
+  const sN=wxNoUI(sW,'prWxNo');sW.parentNode.after(sN);
   const sl=document.createElement('label');sl.appendChild(document.createTextNode('Seed'));const si=document.createElement('input');si.id='prSeed';si.inputMode='numeric';si.autocomplete='off';si.placeholder='Random each time';sl.appendChild(si);box.appendChild(sl);
-  const o=get();sT.value=o.type||'apoc';sM.value=o.mode||'s';sW.value=o.wx||'';sS.value=o.season||'real';si.value=o.seed||'';
-  const save=()=>put({type:sT.value,mode:sM.value,wx:sW.value,season:sS.value,seed:si.value.replace(/[^0-9]/g,'')});
-  for(const e of[sT,sM,sW,sS])e.addEventListener('change',save);si.addEventListener('input',save);si.addEventListener('keydown',e=>e.stopPropagation());
+  const o=get();sT.value=o.type||'apoc';sM.value=o.mode||'s';sW.value=o.wx||'';sN.set(o.wxNo);sS.value=o.season||'real';si.value=o.seed||'';
+  const save=()=>put({type:sT.value,mode:sM.value,wx:sW.value,wxNo:sN.get(),season:sS.value,seed:si.value.replace(/[^0-9]/g,'')});
+  for(const e of[sT,sM,sW,sS,sN])e.addEventListener('change',save);si.addEventListener('input',save);si.addEventListener('keydown',e=>e.stopPropagation());
   const rows=$('#stSetRows');if(rows){rows.after(h);h.after(note);note.after(box)}
   window.nwPreset=get}
 $('#nwNo').onclick=$('#nwX').onclick=()=>$('#newDlg').classList.add('hidden');{const d=$('#newDlg');let downOut=false;d.addEventListener('pointerdown',ev=>{downOut=ev.target===d});d.addEventListener('click',ev=>{if(ev.target===d&&downOut)d.classList.add('hidden');downOut=false})};
@@ -12251,7 +12283,7 @@ $('#nwGo').onclick=()=>{const n=+$('#nwSlot').value,t=$('#nwType').value,e=slotM
   // (the slot is already confirmed here, so the usual "replace this slot?" question isn't asked again)
   // the season: real (today's) or a fixed start; stored as this slot's season and applied as the world starts (slotTimeApply), then the
   // seasons move on with the days as usual
-  const sv=$('#nwSeason').value;slotTimeSet(n,{season:sv,time:'keep',wx:$('#nwWx').value});
+  const sv=$('#nwSeason').value;slotTimeSet(n,{season:sv,time:'keep',wx:$('#nwWx').value,wxNo:$('#nwWxNo').get()});
   {const pp=JSON.parse(localStorage.getItem('deadground-slotrs')||'[1,1,1]');pp[n-1]=sv==='real'?1:0;localStorage.setItem('deadground-slotrs',JSON.stringify(pp))}
   WORLD.slot=n;WORLD.realSeason=sv==='real';worldSeasonStart();try{curSeason=-1;applySeason(true)}catch(_){}
   startCreative=$('#nwMode').value==='c';startRace=t==='race';startRange=t==='range'?1:t==='wx'?2:0;startNpcv=t==='npcv';renderSlots();play(t==='npcv'?1:+$('#nwPl').value)};
