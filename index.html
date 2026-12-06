@@ -574,6 +574,8 @@ button.icoBtn{width:48px;height:48px;min-width:48px;min-height:0;padding:0!impor
 button.icoBtn img{width:28px;height:28px;image-rendering:pixelated;display:block;pointer-events:none}
 /* settings lists: the name on the left, every drop-down the same width on the right; dialog titles centred like the pages' */
 #setRows>label,#stSetRows>label{display:flex!important;align-items:center;justify-content:space-between;gap:12px}
+#stPreset>label{display:flex!important;align-items:center;justify-content:space-between;gap:12px}
+#stPreset>label>select,#stPreset>label>input{flex:0 0 58%;width:58%!important;max-width:58%;min-width:0;box-sizing:border-box}
 #setRows>label.subOff,#stSetRows>label.subOff,#stSetRows.subOff{display:none!important}
 #devPanel label.dpRow{display:flex;align-items:center;justify-content:space-between;gap:12px}#devPanel label.dpRow>select,#devPanel label.dpRow>span{flex:0 0 50%;max-width:50%;min-width:0}#devPanel label.dpRow>select,#devPanel label.dpRow>span>select{width:100%;box-sizing:border-box}
 #setRows>label>select,#stSetRows>label>select{flex:0 0 58%;width:58%!important;max-width:58%;min-width:0;box-sizing:border-box}
@@ -2692,7 +2694,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.08';
+const GAME_VER='v21.09';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
@@ -12034,9 +12036,27 @@ function newDlg(slot){const d=$('#newDlg'),m=slotMeta();
   const sl=slot||(m.findIndex((e,i)=>!e&&i>=SLOT_DEF.length)+1)||(m.findIndex(e=>!e)+1)||selSlot;const S=$('#nwSlot');
   S.innerHTML=m.map((e,i)=>`<option value="${i+1}">Slot ${i+1}: ${escH(slotName(i+1))} — ${e?`day ${e.day}, ${e.mode} (will be replaced)`:'empty'}</option>`).join('');S.value=String(sl);
   const T=$('#nwType');T.value=slot===2&&!m[1]?'race':slot===1&&!m[0]?'apoc':(T.value||'apoc');nwNamed=false;$('#nwName').value=randWorldName();
-  $('#nwMode').value='s';$('#nwPl').value='1';{const o=$('#nwSeason').options[0];o.textContent=`Today's season (${['spring','summer','autumn','winter'][realSeason()]})`;o.title='Follows the calendar';$('#nwSeason').value='real'}$('#nwSeed').value=String((Math.random()*1e9)|0);nwWarn();d.classList.remove('hidden');setTimeout(()=>$('#nwName').focus(),30)}
+  $('#nwMode').value='s';$('#nwPl').value='1';{const o=$('#nwSeason').options[0];o.textContent=`Today's season (${['spring','summer','autumn','winter'][realSeason()]})`;o.title='Follows the calendar';$('#nwSeason').value='real'}$('#nwSeed').value=String((Math.random()*1e9)|0);
+  // the presets from Settings (World presets): type, mode, weather, season, and a seed if one is set (else a random one)
+  {const o=window.nwPreset?window.nwPreset():{};if(o.type)T.value=o.type;if(o.mode)$('#nwMode').value=o.mode;$('#nwWx').value=o.wx||'';if(o.season)$('#nwSeason').value=o.season;if(o.seed)$('#nwSeed').value=o.seed}
+  nwWarn();d.classList.remove('hidden');setTimeout(()=>$('#nwName').focus(),30)}
 function nwWarn(){const n=+$('#nwSlot').value,e=slotMeta()[n-1];$('#nwWarn').textContent=e?`Slot ${n} has a saved world (${slotName(n)}, day ${e.day}): it will be replaced when the new one saves.`:''}
 $('#bNew').onclick=()=>newDlg(0);
+// ---- Settings → World presets: how Create new world starts out (its own choices, copied from the Create box so they always match).
+// Saved as soon as they change; a blank seed means a random one each time; every new world still gets a random name
+{const K='deadground-nwpreset',get=()=>{try{return JSON.parse(localStorage.getItem(K)||'{}')||{}}catch(e){return{}}},put=o=>{try{localStorage.setItem(K,JSON.stringify(o))}catch(e){}};
+  const box=document.createElement('div');box.id='stPreset';box.style.cssText='display:flex;flex-direction:column;gap:12px';
+  const h=document.createElement('h2');h.textContent='World presets';h.style.margin='28px 0 4px';
+  const note=document.createElement('p');note.className='note';note.style.margin='0 0 4px';note.textContent='How Create new world starts out. Each new world still gets a random name.';
+  const row=(lab,src,id)=>{const l=document.createElement('label');l.appendChild(document.createTextNode(lab));const e=document.createElement('select');e.id=id;e.innerHTML=$(src).innerHTML;l.appendChild(e);box.appendChild(l);return e};
+  const sT=row('World type','#nwType','prType'),sM=row('Mode','#nwMode','prMode'),sW=row('Weather','#nwWx','prWx'),sS=row('Season','#nwSeason','prSeason');
+  {const o=sS.options[0];if(o)o.textContent="Today's season, following the calendar"}
+  const sl=document.createElement('label');sl.appendChild(document.createTextNode('Seed'));const si=document.createElement('input');si.id='prSeed';si.inputMode='numeric';si.autocomplete='off';si.placeholder='Random each time';sl.appendChild(si);box.appendChild(sl);
+  const o=get();sT.value=o.type||'apoc';sM.value=o.mode||'s';sW.value=o.wx||'';sS.value=o.season||'real';si.value=o.seed||'';
+  const save=()=>put({type:sT.value,mode:sM.value,wx:sW.value,season:sS.value,seed:si.value.replace(/[^0-9]/g,'')});
+  for(const e of[sT,sM,sW,sS])e.addEventListener('change',save);si.addEventListener('input',save);si.addEventListener('keydown',e=>e.stopPropagation());
+  const rows=$('#stSetRows');if(rows){rows.after(h);h.after(note);note.after(box)}
+  window.nwPreset=get}
 $('#nwNo').onclick=$('#nwX').onclick=()=>$('#newDlg').classList.add('hidden');{const d=$('#newDlg');let downOut=false;d.addEventListener('pointerdown',ev=>{downOut=ev.target===d});d.addEventListener('click',ev=>{if(ev.target===d&&downOut)d.classList.add('hidden');downOut=false})};
 $('#nwRand').onclick=()=>{$('#nwSeed').value=String((Math.random()*1e9)|0)};
 $('#nwSlot').onchange=nwWarn;
