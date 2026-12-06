@@ -2692,7 +2692,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.07';
+const GAME_VER='v21.08';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
@@ -3788,7 +3788,8 @@ float getShadowMask(){float s=1.;vec3 n=normalize(vRtN),P=pxWorld();
   vec4 texelColor=sL_>1.01?texture2D(mapL,vec2(mUv.x,(mUv.y+8.-sL_)/7.)):texture2D(map,mUv);texelColor=mapTexelToLinear(texelColor);diffuseColor*=texelColor;
 #endif
   if(vRtN.y>.5){vec2 bq=floor(vRtW.xz/.5+.0005);vec4 pi=texture2D(paintIdx,(mod(bq,pW)+.5)/pW);
-    if(pi.a>.5&&abs(pi.b*255.-vRtW.y/.5)<.6){float sl=floor(pi.r*255.+.5)+floor(pi.g*255.+.5)*256.;vec2 so=vec2(mod(sl,${PAS}.),floor(sl/${PAS}.))*16.;
+    if(pi.a>.5&&abs(pi.b*255.-vRtW.y/.5)<.9){ // (within .9 of the block's paint height: a ramp slab's top sits a quarter, half or three quarters below it)
+    float sl=floor(pi.r*255.+.5)+floor(pi.g*255.+.5)*256.;vec2 so=vec2(mod(sl,${PAS}.),floor(sl/${PAS}.))*16.;
       // each road pixel is painted if any of the 4 paint pixels under it is, so lines and their edges never break up into holes
       vec2 tb=floor(fract(pxWorld().xz/.5+.0005)*8.)*2.;float pv=0.;for(int ia=0;ia<2;ia++)for(int ib=0;ib<2;ib++)pv=max(pv,floor(texture2D(paintAtlas,(so+tb+vec2(float(ia),float(ib))+.5)/vec2(${PA}.,${PAH}.)).r*255.+.5));
       if(pv>.5){vec3 pc=pv<1.5?vec3(.72,.71,.66):pv<2.5?vec3(.68,.45,.06):vec3(.74,.55,.02);float wear=.82+.18*fract(sin(dot(floor(pxWorld().xz*32.),vec2(12.9898,78.233)))*43758.5453);diffuseColor.rgb=mix(diffuseColor.rgb,pc*(.75+.25*texelColor.r*1.6),wear);}}}
