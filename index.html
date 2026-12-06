@@ -1443,15 +1443,30 @@ function natH(x,z){x=wrapV(x);z=wrapV(z);const d=townDist90(x,z),far=Math.min(1,
   let hf=G+(fbm(x/2,z/2)-.42)*26*far+(L10&&wide<1?(1-wide)*townOffAt(x,z)+wide*(vnoise(x/110,z/110)-.38)*34:(vnoise(x/110,z/110)-.38)*34*wide);
   const mm=Math.max(0,(vnoise(x/520+31,z/520-17)-.52)/.48)*Math.min(1,d/90);
   if(mm>0){const r1=1-Math.abs(vnoise(x/70+5,z/70+9)*2-1),r2=1-Math.abs(vnoise(x/31-3,z/31+4)*2-1);hf+=mm*mm*(r1*r1*48+r2*r2*14)}
-  let wl=0,rv=0,pond=0;
+  let wl=0,rv=0,pond=0,rCap=Infinity;
   // rivers: the zero line of a warped noise field, so they meander; they stay out of towns and fade out in the mountains
   const wx=x+vnoise(x/90,z/90)*60,wz=z+vnoise(x/90+40,z/90+40)*60,rn=Math.abs(vnoise(wx/300+77,wz/300-13)-.5);
-  rv=Math.max(0,1-rn/.03)*Math.min(1,d/12)*(1-Math.min(1,mm*2));
-  if(rv>0){const bed=WL-1-rv*3.2,bank=Math.min(hf,WL+1+(1-rv)*6);hf=rv>.25?Math.min(hf,bed):Math.max(WL+1,Math.min(hf,bank));if(rv>.25)wl=WL} // the banks are never below the water
+  const rF=Math.min(1,d/12)*(1-Math.min(1,mm*2)),L17=(WORLD.sp|0)>=17;rv=Math.max(0,1-rn/.03)*rF;
+  // (layout 17: the banks are measured from the water's edge (rE, where the river's strength reaches a quarter): a block over the
+  // water there, then rising steadily away from it, steeper first and gentler after, with no point where they stop dead (the old
+  // cap stopped where the river's reach ended and cut higher ground off in a cliff, and where the river thins out in hills and
+  // mountains the water ran in a gorge). Where the river fades out toward towns and mountains its edge moves off and the cap with it)
+  if(L17){const rE=.03*(1-.25/Math.max(rF,.25)),q=Math.max(0,rn-rE),C=WL+1+160*Math.min(q,.03)+80*Math.max(0,q-.03)+4000*Math.max(0,q-.06)**2+Math.max(0,.25-rF)*24+Math.max(0,Math.min(1,mm*2)-.75)*320;rCap=C; // (where no water's left (right by towns, in mountains) the cap lifts away steadily; and further from the river it climbs ever faster, out of the way of hills and mountains)
+    if(rv>.25){hf=Math.min(hf,WL-1-rv*3.2);wl=WL}else{if(hf>C)hf=C;
+    // (and low ground beside it rises to the bank's level (a block over the water) gradually, over several blocks, not all at once)
+    if(hf<WL+1){const e=Math.max(0,Math.min(1,1-q/.0375)),s=e*e*(3-2*e);hf+=(WL+1-hf)*s*Math.min(1,rF/.25)}}}
+  else if(rv>0){const bed=WL-1-rv*3.2,bank=Math.min(hf,WL+1+(1-rv)*6);hf=rv>.25?Math.min(hf,bed):Math.max(WL+1,Math.min(hf,bank));if(rv>.25)wl=WL} // the banks are never below the water
   // ponds: blobs of low noise, filled to the level of the surrounding ground
-  const pn=vnoise(x/46+123,z/46-77),pf=Math.min(1,Math.max(0,(d-14)/8))*Math.max(0,1-mm/.1);if(pn>.76&&pf>0&&!wl){const k=(pn-.76)/.24*pf, /* fading out towards towns and mountains, so a pond always ends in its rim */rim=Math.floor(G+(L10&&wide<1?(1-wide)*townOffAt(x,z)+wide*(vnoise(x/110,z/110)-.38)*34:(vnoise(x/110,z/110)-.38)*34*wide));pond=k;
+  const pn=vnoise(x/46+123,z/46-77),pf=Math.min(1,Math.max(0,(d-14)/8))*Math.max(0,1-mm/.1);
+  // (layout 17: round a pond the ground eases to its rim over a few blocks, instead of jumping to the rim's level at the pond's edge)
+  // (and a pond fades out where a river's bank would be lower than its rim, so it never lifts the bank or sits above the river)
+  // (ponds also fade out over 15 m toward a town, not 4 m, so that fade is no step either)
+  const pf17=L17?Math.min(1,Math.max(0,(d-14)/30))*Math.max(0,1-mm/.1):0;
+  if(L17&&pn>.68&&pf17>0&&!wl){const rim=Math.floor(G+(L10&&wide<1?(1-wide)*townOffAt(x,z)+wide*(vnoise(x/110,z/110)-.38)*34:(vnoise(x/110,z/110)-.38)*34*wide)),pf2=pf17*Math.max(0,Math.min(1,(rCap-rim-1)/4)),k=Math.max(0,(pn-.76)/.24*pf2);pond=k;
+    if(pf2<=0){}else if(k>.18){hf=Math.min(hf,rim-1-k*4);wl=rim}else{const t=Math.min(1,(pn-.68)/.1232),sm_=t*t*(3-2*t);hf+=(rim+1-hf)*sm_*Math.min(1,pf2/.18)}}
+  else if(!L17&&pn>.76&&pf>0&&!wl){const k=(pn-.76)/.24*pf, /* fading out towards towns and mountains, so a pond always ends in its rim */rim=Math.floor(G+(L10&&wide<1?(1-wide)*townOffAt(x,z)+wide*(vnoise(x/110,z/110)-.38)*34:(vnoise(x/110,z/110)-.38)*34*wide));pond=k;
     if(k>.18){hf=Math.min(hf,rim-1-k*4);wl=rim}else hf=rim+1} // the pond's rim stands a block over its water level (which drifts by a block across a pond), never below it
-  if(rv>0&&!wl&&hf<WL+1)hf=WL+1;
+  if(!L17&&rv>0&&!wl&&hf<WL+1)hf=WL+1;
   {const ed=edgeD(x,z);if(ed<1200){const k=Math.min(1,(1200-ed)/600);hf=hf*(1-k)+(WL-10)*k;if(hf<WL&&!wl)wl=WL}} // (the edge of the world: the coast, then 300 m of open sea to the join)
   hf=hf<12?12:hf>H-10?H-10:hf;return{hf,wl,mm,rv,pond}}
 // ---- the racing highway: a closed loop east of the home town, sweeping in and out in long curves, 4 lanes (18 blocks) wide, graded
@@ -1670,8 +1685,9 @@ function regionRoads(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS,cells=n
     const cv=roadAdj(a,b,hs),ck=cv.ck,br=cv.br;
     const pts=cv.pts,sm=cv.sm,N=pts.length;
     for(let i=0;i<N;i++){const[x,z]=pts[i];if(x<X0-6||x>X1+6||z<Z0-6||z>Z1+6)continue;const ry=Math.round(sm[i]);
-      const hw=6,RR=Math.ceil(hw+1.8); // 12 blocks (6 m): two lanes and a little shoulder, the same all the way along
-      for(let dz=-RR;dz<=RR;dz++)for(let dx=-RR;dx<=RR;dx++){const cx=Math.round(x+dx),cz=Math.round(z+dz);if(cx<X0||cz<Z0||cx>=X1||cz>=Z1)continue;const dd=Math.hypot(cx-x,cz-z);if(dd>hw+1.8)continue;
+      // (layout 17: the land beside it is reshaped up to 12 blocks out, so cuts and fills get sloped sides, not walls)
+      const hw=6,SW=(WORLD.sp|0)>=17?12:1.8,RR=Math.ceil(hw+SW); // 12 blocks (6 m): two lanes and a little shoulder, the same all the way along
+      for(let dz=-RR;dz<=RR;dz++)for(let dx=-RR;dx<=RR;dx++){const cx=Math.round(x+dx),cz=Math.round(z+dz);if(cx<X0||cz<Z0||cx>=X1||cz>=Z1)continue;const dd=Math.hypot(cx-x,cz-z);if(dd>hw+SW)continue;
         const c=(cz-Z0)*RS+(cx-X0),o=cells.get(c),me={d:dd,y:ry,fy:sm[i],core:dd<=hw,hw,rid:ck,br:!!br[i]&&dd<=hw};
         // a bridge deck over another road: the deck keeps the road underneath it (its level, so the ground there is that road)
         if(o&&o.rid!==ck&&(me.br||o.br)&&!(me.br&&o.br)){const up=me.br?me:o,dn=me.br?o:me;if(dn.core||!up.under)cells.set(c,Object.assign({},up,{under:dn.core?{fy:dn.fy,y:dn.y}:up.under}))}
@@ -1707,7 +1723,11 @@ function* regionHeightsSteps(Rg,topB,capQ,hh){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X
     else if((WORLD.sp|0)>=10&&!townAt(x,z,0)){const hf=G+townOffAt(x,z);h=Math.floor(hf);q=Math.round((hf-h)*4);if(q===4){h++;q=0}} // (layout 10: the strip round a town is on the town's ground)
     h=h<12?12:h>H-10?H-10:h;
     // roads: cut or fill to the graded line; over water (or a deep dip) the road becomes a bridge deck and the ground stays below
-    const rc=!townAt(x,z,0)&&RD_.cells.get(col);if(rc&&rc.under){const u=rc.under;h=Math.floor(u.fy);q=Math.round((u.fy-h)*4);if(q===4){h++;q=0}deck[col]=rc.y;wlA[col]=0}else if(rc){if(rc.core&&(wlA[col]||h<rc.y-3)){deck[col]=rc.y;q=0}else if(rc.core){h=Math.floor(rc.fy);q=Math.round((rc.fy-h)*4);if(q===4){h++;q=0}wlA[col]=0}else if(!wlA[col]){const k=(rc.d-rc.hw)/1.8;h=Math.round(rc.y+(h-rc.y)*k);q=0}}
+    const rc=!townAt(x,z,0)&&RD_.cells.get(col);if(rc&&rc.under){const u=rc.under;h=Math.floor(u.fy);q=Math.round((u.fy-h)*4);if(q===4){h++;q=0}deck[col]=rc.y;wlA[col]=0}else if(rc){if(rc.core&&(wlA[col]||h<rc.y-3)){deck[col]=rc.y;q=0}else if(rc.core){h=Math.floor(rc.fy);q=Math.round((rc.fy-h)*4);if(q===4){h++;q=0}wlA[col]=0}else if(!wlA[col]){
+      // beside the road: the shoulder eases into the land. Layout 17: over as far as the cut or fill needs, a cut's side sloping 1 in 1
+      // (up to 12 blocks out), a bank's 1 up in 1.5 across; where the road's on a deck over a deeper dip the land beside stays as it is
+      if((WORLD.sp|0)>=17){const dh=h-rc.y,Wd=dh>0?Math.min(12,Math.max(1.8,dh)):dh<-3?0:Math.min(12,Math.max(1.8,-dh*1.5)),k=Wd?(rc.d-rc.hw)/Wd:1;if(k<1){h=Math.round(rc.y+(h-rc.y)*k);q=0}}
+      else{const k=(rc.d-rc.hw)/1.8;h=Math.round(rc.y+(h-rc.y)*k);q=0}}}
     {const AT=town&&townAt(x,z,0);if(AT&&AT.air){topB[col]=airPaved(AT,x,z)?7:1;capQ[col]=0;hh[col]=G;hmap[md(z)*W+md(x)]=G;continue}}
     let road=town&&isRoad(x,z);if(town&&!road&&(WORLD.sp|0)>=11&&!townAt(x,z,0)){const MT=townAt(x,z,4);if(MT&&MT.mb&&x>=MT.mb[0]&&x<=MT.mb[2]&&z>=MT.mb[1]&&z<=MT.mb[3])road=true} // (layout 11: the boulevard between a city's four parts)
     const walk=town&&!road&&isWalk(x,z);
@@ -2234,9 +2254,12 @@ function sewerSeg(T){const X0=T.x0,Z0=T.z0,S_=T.seg.filter(q=>q[4]);
 let CB=[0,0,W,W]; // carve bounds of the region being generated
 function carveSphere(cx,cy,cz,r,surf){
   const R2=r*r;for(let x=Math.floor(cx-r);x<=cx+r;x++)for(let z=Math.floor(cz-r);z<=cz+r;z++){
-    if(x<CB[0]+3||z<CB[1]+3||x>CB[2]-4||z>CB[3]-4)continue;const top=hm(x,z);
+    if(x<CB[0]+3||z<CB[1]+3||x>CB[2]-4||z>CB[3]-4)continue;const top=hm(x,z);let mc=-1;
     for(let y=Math.floor(cy-r);y<=cy+r;y++){if(y<1)continue;if(!surf&&y>top-4)continue;
-      if((x-cx)**2+((y-cy)*1.3)**2+(z-cz)**2<=R2)setv(x,y,z,0)}}
+      if((x-cx)**2+((y-cy)*1.3)**2+(z-cz)**2<=R2){setv(x,y,z,0);if(y>mc)mc=y}}
+    // (layout 17: where a cave's entrance runs just under the ground (3 blocks or less), the thin lid over it goes too, so the way in
+    // is an open cut, not a sheet of grass floating over a hollow)
+    if(surf&&mc>=0&&mc<top&&mc>=top-3&&(WORLD.sp|0)>=17){for(let y=mc+1;y<=top+1;y++)setv(x,y,z,0);let t=mc;while(t>0&&!get(x,t,z))t--;hmap[md(z)*W+md(x)]=t}}
 }
 function caves(Rg){
   const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS;CB=[X0,Z0,X1,Z1];const n=Math.round(180*AREA),ne=Math.round(30*AREA);
@@ -2755,10 +2778,15 @@ function treeHouseClear(X0,Z0,X1,Z1){
       for(let y=g+1;y<roof;y++){const k=vi(x,y,z),b=get(x,y,z);if(b&&b!==255&&tc(b,k)){setv(x,y,z,0);BWOOD.delete(k)}}}}
   TREE_CELLS.clear()}
 const LEAF_IDS=new Set([B.LEAF,...WOODS.map(w=>w.leaf)]);
+// a block that's part of a tree: leaves, logs, limbs and stems (every branch piece), the dead tops
+let TREE_PART=null;function isTreePart(b){if(!b)return false;if(!TREE_PART)TREE_PART=new Set([...XLB,...L20B,...MEDB,...ELB,230,231,232,233,234,235]);const w=woodBase(b);return w===B.LEAF||w===B.LOG||TREE_PART.has(b)}
 function tree(x,z){
   {const t=topY(x,z),tb=get(x,t,z);if(tb>=23&&tb<=25)setv(x,t,z,B.GRASS)}
   // three sizes: young (25 cm stem, thin limbs, small crown), normal (log trunk) and old (1 m trunk of 2x2 logs, flared roots, heavy limbs)
   const h=topY(x,z),sp=treeSpecies(x,h,z),TW=sp?WOODS[sp-1]:null,LOGB=TW?TW.log:B.LOG,LEAFB=TW?TW.leaf:B.LEAF;
+  // (layout 17: no tree grows out of another one: not on a crown, limb or trunk top, and not with its trunk right beside another's)
+  if((WORLD.sp|0)>=17){const tp=isTreePart;if(tp(get(x,h,z))||TREE_CELLS.has(vi(x,h,z)))return;
+    for(let dx=-2;dx<=2;dx++)for(let dz=-2;dz<=2;dz++)for(let y=h+1;y<=h+2;y++){const b=get(x+dx,y,z+dz);if(b&&(woodBase(b)===B.LOG||TREE_PART.has(b)))return}}
   const put=(a,b,c,v)=>{if(get(a,b,c)===0){setv(a,b,c,v);TREE_CELLS.add(vi(a,b,c))}},tag=(a,b,c)=>{const k=vi(a,b,c);if(sp)BWOOD.set(k,sp);else BWOOD.delete(k)},putB=(a,b,c,v)=>{setv(a,b,c,v);tag(a,b,c);TREE_CELLS.add(vi(a,b,c))};
   // pine: a tall straight log trunk under a cone of needles, ring after ring narrowing to a spike
   if(sp===2){const th=RI(11,16),dead=rng()<.15;for(let i=1;i<=th;i++)setv(x,h+i,z,LOGB);if(dead){put(x,h+th+1,z,235);tag(x,h+th+1,z);return}
@@ -2799,7 +2827,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.15';
+const GAME_VER='v21.16';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
@@ -6392,7 +6420,7 @@ const SEASON_DAYS=3,SEASONS=['Spring','Summer','Autumn','Winter'];
 // sp: the world layout. 1: structures spaced further apart. 2: also towns in nearly every region, fewer military bases, and every region
 // of the window gets its towns. 3: also towns with streets laid out their own way (townGrid). 4: also their crossings moved off the plan, so streets lean. 5: also every building faces its street. 6: also inner streets bend. 7: also blocks with 3 and 5 corners. 8: also about three times the parked cars. 9: also hilly towns (townHills). 10: instead, towns follow the land (townOffAt, townLift). 11: also bigger towns, further apart, and cities four regions big (sAnchor, metroOf). New worlds get the newest; a world keeps the layout it was made with,
 // so its saved changes stay where they belong
-const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:16,genSp:16};
+const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:17,genSp:17};
 const realSeason=()=>{const m=new Date().getMonth();return m>=2&&m<=4?0:m>=5&&m<=7?1:m>=8&&m<=10?2:3};
 const seasonOf=d=>(WORLD.sb+Math.floor((d-1)/SEASON_DAYS))%4;
 const worldSeasonStart=()=>{WORLD.sb=WORLD.realSeason?realSeason():1};worldSeasonStart();
@@ -12024,7 +12052,7 @@ function withSeed(ns,then){if(genBusy){LS.wait=()=>withSeed(ns,then);return}cons
   genShow(0);setTimeout(()=>genRun(genAll(false,ns),()=>{setMsg('');cacheStats();btns.forEach(b=>b.disabled=false);then()}),40)}
 function readSeed(){const v=$('#seedIn').value.trim();if(!v)return seed;if(/^-?\d+$/.test(v))return +v|0;let h=2166136261;for(const c of v)h=Math.imul(h^c.charCodeAt(0),16777619);return h|0}
 let startRace=false,startNpcv=false;
-function play(n){try{if(!nwGave&&!loadingSave&&WORLD.slot){slotNameSet(WORLD.slot,randWorldName());renderSlots()}}catch(e){}nwGave=false;try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=16;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
+function play(n){try{if(!nwGave&&!loadingSave&&WORLD.slot){slotNameSet(WORLD.slot,randWorldName());renderSlots()}}catch(e){}nwGave=false;try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=17;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
 function play2(n){const ns=readSeed();try{localStorage.setItem('deadground-seed',String(ns))}catch(e){}withSeed(ns,()=>{loadingSave=false;startGame(n);try{slotTimeApply(WORLD.slot)}catch(e){}})}
 function loadState(st){WORLD.sp=st.sp|0;WORLD.npcv=!!st.npcv;WORLD.race=!!st.race;WORLD.range=st.range|0;withSeed(st.seed,()=>{lsSet(2,0,'Loading your save into the world…');loadingSave=true;startGame(st._pl||Math.max(1,st.p.length));applyState(st);
   // a second player the save doesn't have starts right beside the first
