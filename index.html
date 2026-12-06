@@ -2692,7 +2692,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.06';
+const GAME_VER='v21.07';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
@@ -10332,7 +10332,7 @@ function npcSwitchTick(n,wantOn){const L=npcHouseSwitches(n);if(!L.length)return
   if(!sw||(wantOn&&L.some(s=>s.on)))return null;const[wx,wz,d]=npcSteer(n,sw[1],sw[3]);if(d>1.1)return[wx,wz,1.6];npcFlip(n,sw,wantOn);
   if(!wantOn&&rng()<.3)npcSay(n,pick(["Lights out.","Night, everyone."]),2.5);return[0,0,0,{x:sw[1],z:sw[3]}]}
 // (developer console: window.__npc() gives the live NPC state)
-window.__npc=()=>({crates,doors,npcs,players,zombies,vehicles,GLB,NPC_TALK,WARS,AMBUSHES,roster,tDay,dayLight:dayLight(),breakGlass,carAlarm,get,B,VS,GEN_BROKEN,regions,furnSpecs,milSpecs,MILB,PF,towns,WORLD,WX,planRegion,planCache,mulberry,rhash,WR,get OX(){return OX},get OZ(){return OZ}});
+window.__npc=()=>({crates,doors,npcs,players,zombies,vehicles,GLB,NPC_TALK,WARS,AMBUSHES,roster,tDay,dayLight:dayLight(),breakGlass,carAlarm,get,B,VS,GEN_BROKEN,regions,furnSpecs,milSpecs,MILB,PF,towns,WORLD,WX,setTime:v=>{tDay=v;try{updSky()}catch(e){}},planRegion,planCache,mulberry,rhash,WR,get OX(){return OX},get OZ(){return OZ}});
 // you killed a zombie: if it was going for someone, they thank you (and may hand you something); friendly NPCs who watch you clear
 // out a lot of the dead give you a gift now and then
 const GIFTS=[['food',1,2],['ammo',6,14],['bandage',1,2],['scrap',2,4],['cooked',1,2]];
@@ -11739,6 +11739,9 @@ function* resetWorldSteps(ns){
   for(const o of[...scene.children])if(!baseObjs.has(o))scene.remove(o);
   if(lodMesh){lodMesh.geometry.dispose();lodMesh=null}lodJob=null;lodC={x:1e9,z:1e9,rd:0,ox:0,oz:0,t:0,far:0};
   zombies=[];npcs=[];vehicles=[];crates=[];doors=[];doorMap.clear();traps=[];gibs=[];bags=[];drops=[];animals=[];fires=[];beds=[];decals.length=0;for(const F of FELLED)scene.remove(F.g);FELLED.length=0;manObjs.length=0;for(const f of FALLEN)scene.remove(f.m);FALLEN.length=0;miscObjs.length=0;
+  // road paint from whatever world was here before (the start screen's preview world, the last game) goes too: the regions are dropped
+  // without unloading them, so their paint stayed in the tiles and showed on the new world's streets as a second set of lines
+  paintTiles.clear();paintSlots.clear();paintTouched.clear();paintNext=1;paintIdxD.fill(0);paintIdx.needsUpdate=true;
   clearScratch();for(const k in KIND)KIND[k].used=null;stashes=[];roomIdx.clear();regions.clear();planCache.clear();RACE_T=null;RANGE_S=null;WORLD.genRace=!!WORLD.race;WORLD.genRange=WORLD.range|0;WORLD.genSp=WORLD.sp|0;if(typeof linkCache!=='undefined')linkCache.clear();winQ=[];winTarget=null;winNew=[];pendR.clear();ENCQ.length=0;roster.length=0;rosterNames.clear();
   pLife.fill(0);pPos.fill(-100);blockDmg.clear();vox.fill(0);hmap.fill(0);
   seed=ns|0;rng=mulberry(seed);kills=0;day=1;tDay=.08;
