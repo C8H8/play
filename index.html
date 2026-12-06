@@ -2688,7 +2688,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v20.99';
+const GAME_VER='v21.04';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
