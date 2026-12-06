@@ -1775,6 +1775,7 @@ function* restOfRegion2Steps(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS
   if((WORLD.sp|0)>=10){for(const T of mine)if(!T.air&&T.gx)yield* townLift(T)}else if((WORLD.sp|0)>=9)for(const T of mine)if(!T.air&&T.gx)yield* townHills(T);
   milBase(Rg); // after everything, on its own random stream, so it never shifts what older saves remember
   for(const T of mine)townPaint(T); // (the street paint of towns with moved crossings, appended last for the same reason)
+  if((WORLD.sp|0)>=14)for(const T of mine)curbCuts(T);
 }
 // ---------------- corporate military compounds: a walled concrete pad out in the wilds with watchtowers, an HQ, barracks and an armory.
 // About half are still held by a private security garrison that shoots trespassers; the rest were overrun and are full of the dead
@@ -1907,6 +1908,26 @@ function tpLines(t){const out=[];if(t.air||!t.seg)return out;
     if(used){const ox=e[0]-e[2]*1.5+.5,oz=e[1]-e[3]*1.5+.5;out.push({p:[[ox-e[2]*14,oz-e[3]*14],[ox+e[2]*12,oz+e[3]*12]],hw:6,t,stub:1})}}
   return out}
 function tpLen(p){let L=0;for(let k=0;k+1<p.length;k++)L+=Math.hypot(p[k+1][0]-p[k][0],p[k+1][1]-p[k][1]);return L}
+// layout 14: a ramp in the curb at each end of every crosswalk: the sidewalk steps down to the road in three rows (three quarters, a
+// half, a quarter of a block high, nearest the road lowest), about 3 m wide across the crosswalk's line, so you can walk (or roll) off
+// the curb there. Only on plain sidewalk with nothing standing on it, at whatever height the street ended up
+function curbCuts(T){if(T.air||!T.seg)return;const m=gridMask(T),Wd=T.x1-T.x0+1,Hd=T.z1-T.z0+1,mk=(x,z)=>{const a=x-T.x0,b=z-T.z0;return a<0||b<0||a>=Wd||b>=Hd?-1:m[b*Wd+a]};
+  const busy=new Set();for(const f of furnSpecs){if(PAINT_T.has(f[0]))continue;busy.add(Math.floor(f[1]/VS)+','+Math.floor(f[3]/VS))}
+  const top=(x,z)=>{let y=G+16;while(y>1&&!get(x,y,z))y--;return y};
+  for(const f of furnSpecs){if(f[0]!=='xwalk'||(f[5]&&f[5].off))continue;const cx=f[1]/VS,cz=f[3]/VS;if(cx<T.x0||cx>T.x1||cz<T.z0||cz>T.z1)continue;
+    const ux=Math.sin(f[4]),uz=Math.cos(f[4]),nx=uz,nz=-ux;
+    for(const sd of[-1,1]){let s=0,ok=false;for(;s<28;s+=.5){const v=mk(Math.floor(cx+nx*sd*s),Math.floor(cz+nz*sd*s));if(v!==1){ok=v===2;break}}if(!ok)continue;
+      // how wide the sidewalk is here (to the next thing that isn't sidewalk): a strip with road on its far side too gets a hump
+      // (up a quarter, a half, down again) instead of a ramp that drops off its far edge
+      let w=0;while(w<8&&mk(Math.floor(cx+nx*sd*(s+w)),Math.floor(cz+nz*sd*(s+w)))===2)w++;const farRoad=mk(Math.floor(cx+nx*sd*(s+w)),Math.floor(cz+nz*sd*(s+w)))===1;
+      const rx=Math.floor(cx+nx*sd*(s-1)),rz=Math.floor(cz+nz*sd*(s-1)),rs=surfAt(rx,rz);if(rs<0)continue;
+      for(let k=0;k<3&&k<w;k++){const kk=farRoad&&w<=5?Math.min(k,w-1-k):k,ds=rs+(kk+1)/4;
+        for(let t=-3;t<=3;t+=.5){const x=Math.floor(cx+nx*sd*(s+k)+ux*t),z=Math.floor(cz+nz*sd*(s+k)+uz*t);if(mk(x,z)!==2||busy.has(x+','+z))continue;
+          const cs=surfAt(x,z);if(cs<0||ds>=cs-.01||cs-ds>1.01)continue; // (only lowers plain sidewalk, by at most a block)
+          const y0=Math.floor(ds+1e-6),fr=Math.round((ds-y0)*4);let y=top(x,z);while(y>=y0){const b=get(x,y,z);if(b!==B.CONC&&!(b>=23&&b<=25))break;setv(x,y,z,0);y--}
+          setv(x,y0-1,z,B.CONC);if(fr)setv(x,y0,z,22+fr)}}}}}
+// the walking surface of a column (in blocks): its top block's top, a ramp slab counting as its height; -1 if it isn't plain road or sidewalk
+function surfAt(x,z){let y=G+16;while(y>1&&!get(x,y,z))y--;const b=get(x,y,z);if(b>=23&&b<=25)return y+(b-22)/4;if(b===B.ASPH||b===B.CONC)return y+1;return-1}
 function townPaint(T){if(T.air||!T.seg)return;
   // the streets: this town's own, and (for a city part) its neighbours', so crossings with them are seen too
   const others=T.mb?towns.filter(o=>o!==T&&o.metro===T.metro):[];let own=tpLines(T);const all=own.slice();for(const o of others)all.push(...tpLines(o));
@@ -2698,7 +2719,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.10';
+const GAME_VER='v21.12';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
@@ -3799,6 +3820,12 @@ float getShadowMask(){float s=1.;vec3 n=normalize(vRtN),P=pxWorld();
       // each road pixel is painted if any of the 4 paint pixels under it is, so lines and their edges never break up into holes
       vec2 tb=floor(fract(pxWorld().xz/.5+.0005)*8.)*2.;float pv=0.;for(int ia=0;ia<2;ia++)for(int ib=0;ib<2;ib++)pv=max(pv,floor(texture2D(paintAtlas,(so+tb+vec2(float(ia),float(ib))+.5)/vec2(${PA}.,${PAH}.)).r*255.+.5));
       if(pv>.5){vec3 pc=pv<1.5?vec3(.72,.71,.66):pv<2.5?vec3(.68,.45,.06):vec3(.74,.55,.02);float wear=.82+.18*fract(sin(dot(floor(pxWorld().xz*32.),vec2(12.9898,78.233)))*43758.5453);diffuseColor.rgb=mix(diffuseColor.rgb,pc*(.75+.25*texelColor.r*1.6),wear);}}}
+  // the side of a painted block where the road drops to a lower one (a step, a ramp slab's edge): the paint along that edge of its top
+  // carries on down the side, so lines wrap over the drop instead of stopping at the lip (only within a block below the top)
+  else if(abs(vRtN.y)<.5){vec3 q=vRtW-vec3(vRtN.x,0.,vRtN.z)*.01;vec2 bq=floor(q.xz/.5+.0005);vec4 pi=texture2D(paintIdx,(mod(bq,pW)+.5)/pW);float dd=pi.b*255.-vRtW.y/.5;
+    if(pi.a>.5&&dd>-.02&&dd<1.02){float sl=floor(pi.r*255.+.5)+floor(pi.g*255.+.5)*256.;vec2 so=vec2(mod(sl,${PAS}.),floor(sl/${PAS}.))*16.;
+      vec2 tb=floor(fract(q.xz/.5+.0005)*8.)*2.;float pv=0.;for(int ia=0;ia<2;ia++)for(int ib=0;ib<2;ib++)pv=max(pv,floor(texture2D(paintAtlas,(so+tb+vec2(float(ia),float(ib))+.5)/vec2(${PA}.,${PAH}.)).r*255.+.5));
+      if(pv>.5){vec3 pc=pv<1.5?vec3(.72,.71,.66):pv<2.5?vec3(.68,.45,.06):vec3(.74,.55,.02);float wear=.82+.18*fract(sin(dot(floor(q.xz*32.)+floor(vRtW.y*32.),vec2(12.9898,78.233)))*43758.5453);diffuseColor.rgb=mix(diffuseColor.rgb,pc*(.75+.25*texelColor.r*1.6),wear);}}}
   if(snowA>.005&&vRtN.y>.5){vec2 hs=(vRtW.xz/.5-rtOrigin.xz)/rtSize.xz;float ts=texture2D(hTex,hs).r*255.;float es=(hs.x<0.||hs.y<0.||hs.x>1.||hs.y>1.)?1.:step(ts-1.05,vRtW.y/.5+.02);vec2 sp=floor(pxWorld().xz*16.+.001);float hn=fract(sin(dot(sp,vec2(12.9898,78.233)))*43758.5453),pn=fract(sin(dot(floor(sp/5.),vec2(39.346,11.135)))*24634.6345);
     if(es>.5&&hn*.3+pn*.7<snowA*1.3-.12){diffuseColor.rgb=vec3(.86,.89,.94)*(.9+.1*hn);}}
   if(wet>0.){vec2 hc=(vRtW.xz/.5-rtOrigin.xz)/rtSize.xz;float top=texture2D(hTex,hc).r*255.;float ex=(hc.x<0.||hc.y<0.||hc.x>1.||hc.y>1.)?1.:step(top-1.05,vRtW.y/.5+.02);
@@ -6279,7 +6306,7 @@ const SEASON_DAYS=3,SEASONS=['Spring','Summer','Autumn','Winter'];
 // sp: the world layout. 1: structures spaced further apart. 2: also towns in nearly every region, fewer military bases, and every region
 // of the window gets its towns. 3: also towns with streets laid out their own way (townGrid). 4: also their crossings moved off the plan, so streets lean. 5: also every building faces its street. 6: also inner streets bend. 7: also blocks with 3 and 5 corners. 8: also about three times the parked cars. 9: also hilly towns (townHills). 10: instead, towns follow the land (townOffAt, townLift). 11: also bigger towns, further apart, and cities four regions big (sAnchor, metroOf). New worlds get the newest; a world keeps the layout it was made with,
 // so its saved changes stay where they belong
-const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:13,genSp:13};
+const WORLD={slot:1,realSeason:true,sb:1,npcv:false,race:false,genRace:false,range:false,genRange:false,sp:14,genSp:14};
 const realSeason=()=>{const m=new Date().getMonth();return m>=2&&m<=4?0:m>=5&&m<=7?1:m>=8&&m<=10?2:3};
 const seasonOf=d=>(WORLD.sb+Math.floor((d-1)/SEASON_DAYS))%4;
 const worldSeasonStart=()=>{WORLD.sb=WORLD.realSeason?realSeason():1};worldSeasonStart();
@@ -11911,7 +11938,7 @@ function withSeed(ns,then){if(genBusy){LS.wait=()=>withSeed(ns,then);return}cons
   genShow(0);setTimeout(()=>genRun(genAll(false,ns),()=>{setMsg('');cacheStats();btns.forEach(b=>b.disabled=false);then()}),40)}
 function readSeed(){const v=$('#seedIn').value.trim();if(!v)return seed;if(/^-?\d+$/.test(v))return +v|0;let h=2166136261;for(const c of v)h=Math.imul(h^c.charCodeAt(0),16777619);return h|0}
 let startRace=false,startNpcv=false;
-function play(n){try{if(!nwGave&&!loadingSave&&WORLD.slot){slotNameSet(WORLD.slot,randWorldName());renderSlots()}}catch(e){}nwGave=false;try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=13;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
+function play(n){try{if(!nwGave&&!loadingSave&&WORLD.slot){slotNameSet(WORLD.slot,randWorldName());renderSlots()}}catch(e){}nwGave=false;try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=14;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
 function play2(n){const ns=readSeed();try{localStorage.setItem('deadground-seed',String(ns))}catch(e){}withSeed(ns,()=>{loadingSave=false;startGame(n);try{slotTimeApply(WORLD.slot)}catch(e){}})}
 function loadState(st){WORLD.sp=st.sp|0;WORLD.npcv=!!st.npcv;WORLD.race=!!st.race;WORLD.range=st.range|0;withSeed(st.seed,()=>{lsSet(2,0,'Loading your save into the world…');loadingSave=true;startGame(st._pl||Math.max(1,st.p.length));applyState(st);
   // a second player the save doesn't have starts right beside the first
