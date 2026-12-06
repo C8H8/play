@@ -1290,13 +1290,22 @@ function gridRoad(t,a,b){if(t.seg){const x=a+.5,z=b+.5;for(const s of t.seg){con
   const X=t.gx,Z=t.gz;let vi=-1,hj=-1;for(let i=0;i<X.length;i++)if(a>=X[i]&&a<X[i]+12){vi=i;break}for(let j=0;j<Z.length;j++)if(b>=Z[j]&&b<Z[j]+12){hj=j;break}
   if(vi<0&&hj<0)return false;if(vi>=0&&hj>=0)return true;
   if(vi>=0){let j=0;while(j<Z.length-1&&b>=Z[j+1])j++;return!t.cut.has('v'+vi+','+j)}let i=0;while(i<X.length-1&&a>=X[i+1])i++;return!t.cut.has('h'+hj+','+i)}
-function gridMask(t){if(t._m)return t._m;const k=t.x0+','+t.z0+'|'+t.gx.join()+'|'+t.gz.join()+'|'+[...t.cut].join()+'|'+(t.seg?t.seg.map(q=>q[0].toFixed(2)+':'+q[1].toFixed(2)+':'+q[2].toFixed(2)+':'+q[3].toFixed(2)).join(';'):'');let m=GMC.get(k);
+function gridMask(t){if(t._m)return t._m;const L12=(WORLD.sp|0)>=12,k=(L12?'i':'')+t.x0+','+t.z0+'|'+t.gx.join()+'|'+t.gz.join()+'|'+[...t.cut].join()+'|'+(t.seg?t.seg.map(q=>q[0].toFixed(2)+':'+q[1].toFixed(2)+':'+q[2].toFixed(2)+':'+q[3].toFixed(2)).join(';'):'');let m=GMC.get(k);
   if(!m){const w=t.x1-t.x0+1,h=t.z1-t.z0+1;m=new Uint8Array(w*h);
     if(t.seg)for(const s of t.seg){const dx=s[2]-s[0],dz=s[3]-s[1],L2=dx*dx+dz*dz,a0=Math.max(0,Math.floor(Math.min(s[0],s[2])-7)),a1=Math.min(w-1,Math.ceil(Math.max(s[0],s[2])+7)),b0=Math.max(0,Math.floor(Math.min(s[1],s[3])-7)),b1=Math.min(h-1,Math.ceil(Math.max(s[1],s[3])+7));
       for(let b=b0;b<=b1;b++)for(let a=a0;a<=a1;a++){if(m[b*w+a])continue;const x=a+.5,z=b+.5;let u=L2?((x-s[0])*dx+(z-s[1])*dz)/L2:0;u=u<0?0:u>1?1:u;const ex=s[0]+dx*u-x,ez=s[1]+dz*u-z;if(ex*ex+ez*ez<36)m[b*w+a]=1}}
     else for(let b=0;b<h;b++)for(let a=0;a<w;a++)if(gridRoad(t,a,b))m[b*w+a]=1;
     const rw=new Uint8Array(w*h);for(let b=0;b<h;b++)for(let a=0;a<w;a++){for(let d=-3;d<=3;d++){const q=a+d;if(q>=0&&q<w&&m[b*w+q]===1){rw[b*w+a]=1;break}}}
     for(let b=0;b<h;b++)for(let a=0;a<w;a++){if(m[b*w+a])continue;for(let e=-3;e<=3;e++){const q=b+e;if(q>=0&&q<h&&rw[q*w+a]){m[b*w+a]=2;break}}}
+    // layout 12: an island of sidewalk with no lot in it (only road around it: a median, the strip between a city's parts, a scrap
+    // left between crossing streets) or any patch off the streets too small for a lot (under 120 blocks) is paved over as road. A city
+    // part's sides that face the gap between parts count as road around, the town's other sides as open ground (kept)
+    if(L12){const gW=t.mb&&t.x0>t.mb[0],gE=t.mb&&t.x1<t.mb[2],gN=t.mb&&t.z0>t.mb[1],gS=t.mb&&t.z1<t.mb[3],seen=new Uint8Array(w*h),st=[],cells=[];
+      for(let i0=0;i0<w*h;i0++){if(m[i0]===1||seen[i0])continue;st.length=0;cells.length=0;st.push(i0);seen[i0]=1;let lot=false;
+        while(st.length){const i=st.pop();cells.push(i);if(m[i]===0)lot=true;const a=i%w,b=(i-a)/w;
+          if(a===0&&!gW||a===w-1&&!gE||b===0&&!gN||b===h-1&&!gS)lot=true;
+          for(const j of[a>0?i-1:-1,a<w-1?i+1:-1,b>0?i-w:-1,b<h-1?i+w:-1])if(j>=0&&!seen[j]&&m[j]!==1){seen[j]=1;st.push(j)}}
+        if(!lot||cells.length<120)for(const i of cells)m[i]=1}}
     if(GMC.size>64)GMC.clear();GMC.set(k,m)}return t._m=m}
 // the lots in a block between two streets (s0, s1 from the town's corner): one 30-block lot in from the sidewalk, or two (one against
 // each side) where there is room
@@ -1876,8 +1885,13 @@ function tpLines(t){const out=[];if(t.air||!t.seg)return out;
   const src=t.st?t.st.map(S=>S.p):t.seg.filter(q=>q[4]).map(q=>[[q[0],q[1]],[q[2],q[3]]]);
   const cx=t.mb?(t.mb[0]+t.mb[2]+1)/2:null,cz=t.mb?(t.mb[1]+t.mb[3]+1)/2:null;
   for(const P of src){let p=P.map(v=>[t.x0+v[0],t.z0+v[1]]),hw=6;
-    if(t.mb&&t.x0>cx&&p.every(v=>Math.abs(v[0]-(t.x0+6))<.01)){p=p.map(v=>[t.x0+2,v[1]]);hw=10}
-    else if(t.mb&&t.z0>cz&&p.every(v=>Math.abs(v[1]-(t.z0+6))<.01)){p=p.map(v=>[v[0],t.z0+2]);hw=10}
+    // (layout 12: the sidewalk strip between is paved too, so the street on the other side joins in: one road 35 blocks across,
+    // painted by the east / south part along its middle; the west / north part's street on that side has no paint of its own)
+    const L12=(WORLD.sp|0)>=12,ex=t.x1-t.x0-8,ez=t.z1-t.z0-8;
+    if(L12&&t.mb&&t.x1<cx&&p.every(v=>Math.abs(v[0]-(t.x0+ex))<.01))continue;
+    if(L12&&t.mb&&t.z1<cz&&p.every(v=>Math.abs(v[1]-(t.z0+ez))<.01))continue;
+    if(t.mb&&t.x0>cx&&p.every(v=>Math.abs(v[0]-(t.x0+6))<.01)){p=p.map(v=>[t.x0+(L12?-5.5:2),v[1]]);hw=L12?17.5:10}
+    else if(t.mb&&t.z0>cz&&p.every(v=>Math.abs(v[1]-(t.z0+6))<.01)){p=p.map(v=>[v[0],t.z0+(L12?-5.5:2)]);hw=L12?17.5:10}
     out.push({p,hw,t})}
   // country roads in: the town's exits that a road actually uses (a short arm out from the crossing it starts at)
   const ex=townExits(t),rx=Math.floor(t.x0/RS),rz=Math.floor(t.z0/RS),near=(a,b)=>Math.abs(a[0]-b[0])<.6&&Math.abs(a[1]-b[1])<.6;
@@ -1918,11 +1932,11 @@ function townPaint(T){if(T.air||!T.seg)return;
     // one run of street = one vector path (its smoothed centre line from d0 to d1, metres, with the road's height at each point) and the stripes on it
     const vpath=(d0,d1,ST)=>{const pts=[smAt(d0)];for(const q of sm)if(q[2]>d0+.3&&q[2]<d1-.3)pts.push(q);pts.push(smAt(d1));
       const X=pts[0][0]*VS,Z=pts[0][1]*VS;furnSpecs.push(['vpath',X,surf(pts[0][0],pts[0][1]),Z,0,{p:pts.map(v=>[v[0]*VS-X,v[1]*VS-Z,surf(v[0],v[1]),v[2]]),s:ST}])};
-    const xwalk=(d,back)=>{const q=at(p,d);furnSpecs.push(['xwalk',q[0]*VS,surf(q[0],q[1]),q[1]*VS,Math.atan2(q[2],q[3])+(back?Math.PI:0),{n:hw>6?11:7}])};
+    const xwalk=(d,back)=>{const q=at(p,d);furnSpecs.push(['xwalk',q[0]*VS,surf(q[0],q[1]),q[1]*VS,Math.atan2(q[2],q[3])+(back?Math.PI:0),{n:hw>6?Math.floor((hw-.72)/.85)+1:7}])};
     for(let i=0;i<=n;){if(J[i]){i++;continue}let j=i;while(j<n&&!J[j+1])j++;
       const a=i*.5,b=Math.min(Ls,j*.5),jA=i>0,jB=j<n,len=b-a;i=j+1;if(len<6)continue;
       const e0=a+(jA?.4:0),e1=b-(jB?.4:0),y0=a+(jA?5.4:1),y1=b-(jB?5.4:1),eo=hw-.7;
-      const ST=[[e0,e1,eo*VS,.12,0xdcdad2],[e0,e1,-eo*VS,.12,0xdcdad2]];if(y1-y0>=2)ST.push([y0,y1,.09,.1,0xd8b030],[y0,y1,-.09,.1,0xd8b030]);vpath(e0,e1,ST);
+      const ST=[[e0,e1,eo*VS,.12,0xdcdad2],[e0,e1,-eo*VS,.12,0xdcdad2]];if(y1-y0>=2){ST.push([y0,y1,.09,.1,0xd8b030],[y0,y1,-.09,.1,0xd8b030]);if(hw>12)ST.push([y0,y1,hw*VS/2,.12,0xdcdad2,3],[y0,y1,-hw*VS/2,.12,0xdcdad2,3])}vpath(e0,e1,ST); // (a wide road: dashed lines between two lanes each way)
       if(len>=12){if(jA)xwalk(a+2.4,false);if(jB)xwalk(b-2.4,true)}}}}
 // layout 9: a town's ground rises and falls. Each town gets its own strength and spacing: half stay flat, most of the rest rise a block
 // or two (half a metre to a metre), a few get real hills (up to 3 m). A smooth field over the town, fading to nothing over its last 20
@@ -3527,13 +3541,13 @@ function vpathPaint(sp){const{p,s:ST}=sp[5],n=p.length;if(n<2)return;
     tiles.set(k,T);return T};
   const at=d=>{let i=0;while(i+2<n&&P[i+1][3]<d)i++;const a=P[i],b=P[i+1],f=Math.max(0,Math.min(1,(d-a[3])/((b[3]-a[3])||1))),na=N[i],nb=N[i+1];let nx=na[0]+(nb[0]-na[0])*f,nz=na[1]+(nb[1]-na[1])*f;const l=Math.hypot(nx,nz)||1;
     return[a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f,nx/l,nz/l]};
-  for(const[d0,d1,off,w,col]of ST){if(d1-d0<.2)continue;const ci=PAINT_COL[col]||1,hw=w/2,ds=[d0];for(const v of P)if(v[3]>d0+.05&&v[3]<d1-.05)ds.push(v[3]);ds.push(d1);
+  for(const[d0,d1,off,w,col,dash]of ST){if(d1-d0<.2)continue;let run=0;const ci=PAINT_COL[col]||1,hw=w/2,ds=[d0];for(const v of P)if(v[3]>d0+.05&&v[3]<d1-.05)ds.push(v[3]);ds.push(d1);
     const Q=ds.map(d=>{const q=at(d);return[q[0]+q[3]*off,q[1]+q[4]*off,q[2]]});
-    for(let k=0;k+1<Q.length;k++){const[x0,z0,ya]=Q[k],[x1,z1,yb]=Q[k+1],dx=x1-x0,dz=z1-z0,l2=dx*dx+dz*dz;if(l2<1e-8)continue;const first=k===0,last=k+2===Q.length,y=(ya+yb)/2;
+    for(let k=0;k+1<Q.length;k++){const[x0,z0,ya]=Q[k],[x1,z1,yb]=Q[k+1],dx=x1-x0,dz=z1-z0,l2=dx*dx+dz*dz;if(l2<1e-8)continue;const sl=Math.sqrt(l2),r0=run;run+=sl;const first=k===0,last=k+2===Q.length,y=(ya+yb)/2;
       const mnx=Math.min(x0,x1)-hw,mxx=Math.max(x0,x1)+hw,mnz=Math.min(z0,z1)-hw,mxz=Math.max(z0,z1)+hw;
       FBB[0]=Math.min(FBB[0],mnx);FBB[2]=Math.min(FBB[2],mnz);FBB[3]=Math.max(FBB[3],mxx);FBB[5]=Math.max(FBB[5],mxz);FBB[1]=Math.min(FBB[1],y);FBB[4]=Math.max(FBB[4],y+.02);
       for(let px=Math.floor(mnx*32);px<=Math.ceil(mxx*32);px++)for(let pz=Math.floor(mnz*32);pz<=Math.ceil(mxz*32);pz++){const X=(px+.5)/32,Z=(pz+.5)/32;let t=((X-x0)*dx+(Z-z0)*dz)/l2;
-        if((first&&t<0)||(last&&t>1))continue;t=t<0?0:t>1?1:t;const ex=x0+dx*t-X,ez=z0+dz*t-Z;if(ex*ex+ez*ez>hw*hw)continue;
+        if((first&&t<0)||(last&&t>1))continue;t=t<0?0:t>1?1:t;if(dash&&(r0+t*sl)%(dash*3)>dash)continue;const ex=x0+dx*t-X,ez=z0+dz*t-Z;if(ex*ex+ez*ez>hw*hw)continue;
         const bx=Math.floor(px/16),bz=Math.floor(pz/16),T=tileAt(bx,bz,y);if(!T)continue;T.pix[(pz-bz*16)*16+(px-bx*16)]=ci;paintTouched.add(ptKey(bx,bz))}}}}
 function paintFlush(){if(!paintTouched.size)return;
   // atlas full: start the slots over and re-file every tile currently in the window
@@ -11868,7 +11882,7 @@ function withSeed(ns,then){if(genBusy){LS.wait=()=>withSeed(ns,then);return}cons
   genShow(0);setTimeout(()=>genRun(genAll(false,ns),()=>{setMsg('');cacheStats();btns.forEach(b=>b.disabled=false);then()}),40)}
 function readSeed(){const v=$('#seedIn').value.trim();if(!v)return seed;if(/^-?\d+$/.test(v))return +v|0;let h=2166136261;for(const c of v)h=Math.imul(h^c.charCodeAt(0),16777619);return h|0}
 let startRace=false,startNpcv=false;
-function play(n){try{if(!nwGave&&!loadingSave&&WORLD.slot){slotNameSet(WORLD.slot,randWorldName());renderSlots()}}catch(e){}nwGave=false;try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=11;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
+function play(n){try{if(!nwGave&&!loadingSave&&WORLD.slot){slotNameSet(WORLD.slot,randWorldName());renderSlots()}}catch(e){}nwGave=false;try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=12;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
 function play2(n){const ns=readSeed();try{localStorage.setItem('deadground-seed',String(ns))}catch(e){}withSeed(ns,()=>{loadingSave=false;startGame(n);try{slotTimeApply(WORLD.slot)}catch(e){}})}
 function loadState(st){WORLD.sp=st.sp|0;WORLD.npcv=!!st.npcv;WORLD.race=!!st.race;WORLD.range=st.range|0;withSeed(st.seed,()=>{lsSet(2,0,'Loading your save into the world…');loadingSave=true;startGame(st._pl||Math.max(1,st.p.length));applyState(st);
   // a second player the save doesn't have starts right beside the first
