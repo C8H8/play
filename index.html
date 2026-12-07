@@ -2884,7 +2884,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.18';
+const GAME_VER='v21.19';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
@@ -9059,10 +9059,18 @@ function openMap(on,p){mapOpen=on;mapP=p||players[0];$('#map').classList.toggle(
 const MAPC={img:null,ox:0,oz:0,t:0};let mapT=0;
 function drawMap(p,quick){const cv=$('#mapCv'),x=cv.getContext('2d'),N=cv.width,S=W/N;
   if(!(quick&&MAPC.img&&MAPC.ox===OX&&MAPC.oz===OZ&&performance.now()-MAPC.t<4000)){const img=x.createImageData(N,N),D=img.data;
-  for(let j=0;j<N;j++)for(let i=0;i<N;i++){const X=OX+Math.floor(i*S),Z=OZ+Math.floor(j*S);let y=Math.min(H-1,(hmap[md(Z)*W+md(X)]|0)+24);while(y>0&&!get(X,y,Z))y--;const b=get(X,y,Z),bs=BASE_OF[b]||b;
-    let c=b===255?[40,90,150]:bs===B.ASPH?[52,52,56]:bs===B.CONC?[150,148,140]:bs===B.ROOF?[120,62,50]:bs===B.METAL?[120,124,130]:bs===B.LEAF?[46,86,40]:bs===B.STONE?[130,128,122]:bs===B.DIRT?[112,88,60]:bs===B.GLASS?[150,190,210]:[70,118,56];
-    {const x1=OX+Math.floor((i+1)*S),z1=OZ+Math.floor((j+1)*S);let rd=false;for(let zz=Z;zz<Math.max(Z+1,z1)&&!rd;zz++)for(let xx=X;xx<Math.max(X+1,x1);xx++){const Rg=regions.get(rkey(Math.floor(xx/RS),Math.floor(zz/RS)));if(Rg&&Rg._rm&&Rg._rm[(zz-Rg.rz*RS)*RS+(xx-Rg.rx*RS)]){rd=true;break}}if(rd&&b!==255)c=[58,58,62]}
-    const sh=.8+.2*Math.min(1,Math.max(-1,(y-G)/20));const o=(j*N+i)*4;D[o]=c[0]*sh;D[o+1]=c[1]*sh;D[o+2]=c[2]*sh;D[o+3]=255}
+  // each map pixel covers S blocks a side (1.5 or 2.5): it looks at 2x2 points spread over that square and takes the most common kind of
+  // ground among them (a tie goes to sidewalk, then road, so the narrow strips don't come and go along a street). A quarter-block ramp counts
+  // as the road or sidewalk it sits on (a sloping sidewalk is sidewalk, not grass; on open ground it stays grass), and a road the generator marked is road whatever is on top of it
+  const KC=[[40,90,150],[52,52,56],[150,148,140],[120,62,50],[120,124,130],[46,86,40],[130,128,122],[112,88,60],[150,190,210],[70,118,56]],KP=[1,3,4,2,2,2,2,2,2,1];
+  const kindAt=(X,Z,out)=>{let y=Math.min(H-1,(hmap[md(Z)*W+md(X)]|0)+24);while(y>0&&!get(X,y,Z))y--;let b=get(X,y,Z);if(b>=B.G25&&b<=B.G75&&y>0){const u=get(X,y-1,Z),ub=BASE_OF[u]||u;if(ub===B.ASPH||ub===B.CONC)b=u}const bs=BASE_OF[b]||b;
+    let k=b===255?0:bs===B.ASPH?1:bs===B.CONC?2:bs===B.ROOF?3:bs===B.METAL?4:bs===B.LEAF?5:bs===B.STONE?6:bs===B.DIRT?7:bs===B.GLASS?8:9;
+    if(k!==0&&k!==2){const Rg=regions.get(rkey(Math.floor(X/RS),Math.floor(Z/RS)));if(Rg&&Rg._rm&&Rg._rm[(Z-Rg.rz*RS)*RS+(X-Rg.rx*RS)])k=1}out[0]=k;out[1]=y};
+  const cnt=new Uint8Array(10),ys=new Int16Array(10),kq=[0,0];
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){cnt.fill(0);
+    for(const fy of[.25,.75])for(const fx of[.25,.75]){const X=OX+Math.floor((i+fx)*S),Z=OZ+Math.floor((j+fy)*S);kindAt(X,Z,kq);cnt[kq[0]]++;ys[kq[0]]=kq[1]}
+    let k=9,best=-1;for(let q=0;q<10;q++)if(cnt[q]&&cnt[q]*8+KP[q]>best){best=cnt[q]*8+KP[q];k=q}
+    const c=KC[k],y=ys[k],sh=.8+.2*Math.min(1,Math.max(-1,(y-G)/20)),o=(j*N+i)*4;D[o]=c[0]*sh;D[o+1]=c[1]*sh;D[o+2]=c[2]*sh;D[o+3]=255}
   MAPC.img=img;MAPC.ox=OX;MAPC.oz=OZ;MAPC.t=performance.now()}
   x.putImageData(MAPC.img,0,0);const px=q=>(q/VS-OX)/S,pz=q=>(q/VS-OZ)/S;
   x.font='bold 11px monospace';x.textAlign='center';for(const t of towns){const cx=((t.x0+t.x1)/2-OX)/S,cz=((t.z0+t.z1)/2-OZ)/S;if(cx<0||cz<0||cx>N||cz>N)continue;x.fillStyle='rgba(0,0,0,.6)';const L=townName(t).toUpperCase();x.fillText(L,cx+1,cz+1);x.fillStyle=t.city?'#ffd070':'#f0e0b0';x.fillText(L,cx,cz)}
