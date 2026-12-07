@@ -2884,7 +2884,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.19';
+const GAME_VER='v21.20';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
@@ -4845,7 +4845,11 @@ function winTrim(we,x,y,z,x0,z0){const tc=TRIMC[we.tc]||TRIMC[0];
   if(we.du!=null){const inner=(u,v)=>u>=1&&u<=2&&(we.door?v>=0&&v<=3:v>=1&&v<=3),Rv=1/16;
     for(const[du,dv,fi,bx]of[[1,0,we.ax?0:4,we.ax?[0,0,0,1+Rv,1,1]:[0,0,0,1,1,1+Rv]],[-1,0,we.ax?1:5,we.ax?[-Rv,0,0,1,1,1]:[0,0,-Rv,1,1,1]],[0,1,2,[0,0,0,1,1+Rv,1]],[0,-1,3,[0,-Rv,0,1,1,1]]]){
       if(!inner(we.du+du,we.dv+dv))continue;if(isOpq(get(x+(we.ax?du:0),y+dv,z+(we.ax?0:du))))continue;
-      quad(x,y,z,x0,z0,fi,bx,TILE.trim,tc[0],tc[1],tc[2],fi===2?1.08:fi===3?.7:.9)}}}
+      quad(x,y,z,x0,z0,fi,bx,TILE.trim,tc[0],tc[1],tc[2],fi===2?1.08:fi===3?.7:.9);
+      // and its two ends, where it meets the wall's faces: the 1/16 it stands out into the opening is a slot down to the bare wall
+      // side behind it unless it's closed off (seen as thin gaps of wall at the edges of every doorway and window)
+      const sb=bx.slice();if(fi===0)sb[0]=1;else if(fi===1)sb[3]=0;else if(fi===4)sb[2]=1;else if(fi===5)sb[5]=0;else if(fi===2)sb[1]=1;else sb[4]=0;
+      for(const fe of we.ax?[4,5]:[0,1])quad(x,y,z,x0,z0,fe,sb,TILE.trim,tc[0],tc[1],tc[2],.85)}}}
 const PAINT=[[.93,.9,.8],[.76,.86,.78],[.74,.83,.92],[.95,.8,.72],[.85,.85,.84],[.96,.87,.6],[.84,.77,.9],[.7,.8,.7],[.92,.92,.9],[.88,.74,.66]];
 function roomsFor(cx,cz){const k=cx+','+cz;let r=roomIdx.get(k);if(r)return r;const X0=cx*CS-1,X1=cx*CS+CS,Z0=cz*CS-1,Z1=cz*CS+CS;
   r=paintRooms.filter(m=>m.x1>=X0&&m.x0<=X1&&m.z1>=Z0&&m.z0<=Z1);roomIdx.set(k,r);return r}
