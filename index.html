@@ -4,6 +4,25 @@
 <!-- home-screen icon (the logo's cube) and install details: iPhone/iPad use the apple-touch-icon, Android and desktop installs the manifest -->
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="C8H8"><meta name="application-name" content="C8H8"><meta name="theme-color" content="#1a120d">
 <script>
+// ---- moving saves from the old address (warvie.github.io) to this one: the old page opens this one as #import-saves and, once it hears
+// we're ready, sends its saves (the localStorage settings, coins, avatar and world list, and the saved worlds in IndexedDB). Only that
+// exact origin is listened to. If this browser already has saves here it asks before replacing them; then it writes them and reloads
+(function(){const FROM='https://warvie.github.io';if(location.hash!=='#import-saves'||!window.opener)return;
+  const say=t=>{let d=document.getElementById('migr');if(!d){d=document.createElement('div');d.id='migr';d.style.cssText='position:fixed;inset:0;z-index:99999;background:#1a120d;color:#f2e6d8;font:600 18px system-ui,sans-serif;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px';(document.body||document.documentElement).appendChild(d)}d.textContent=t};
+  const go=()=>{try{window.opener.postMessage({type:'c8h8-ready'},FROM)}catch(e){}};
+  addEventListener('message',async ev=>{if(ev.origin!==FROM||!ev.data||ev.data.type!=='c8h8-saves')return;
+    const D=ev.data,ls=D.ls||{},idb=D.idb||[];
+    try{const has=Object.keys(localStorage).some(k=>/^deadground-(slots|wallet|slot-)/.test(k));
+      if(has&&!confirm('This browser already has C8H8 saves at the new address. Replace them with the ones from the old address?')){window.opener.postMessage({type:'c8h8-done',kept:1},FROM);say('Kept the saves already here.');setTimeout(()=>location.replace(location.pathname),1200);return}
+      say('Moving your saves…');for(const[k,v]of Object.entries(ls))try{localStorage.setItem(k,v)}catch(e){}
+      if(idb.length)await new Promise((res,rej)=>{const r=indexedDB.open('deadground',1);r.onupgradeneeded=()=>r.result.createObjectStore('saves');r.onerror=()=>rej(r.error);
+        r.onsuccess=()=>{const db=r.result,t=db.transaction('saves','readwrite'),st=t.objectStore('saves');for(const[k,v]of idb)st.put(v,k);t.oncomplete=()=>{db.close();res()};t.onerror=t.onabort=()=>rej(t.error)}});
+      localStorage.setItem('c8h8-imported',new Date().toISOString());window.opener.postMessage({type:'c8h8-done',n:Object.keys(ls).length+idb.length},FROM);
+      say('Your saves are here. Starting C8H8…');setTimeout(()=>location.replace(location.pathname),900)}
+    catch(e){try{window.opener.postMessage({type:'c8h8-failed',err:String(e)},FROM)}catch(_){}say('Something went wrong moving the saves: '+e)}});
+  say('Waiting for your saves from the old address…');go();const iv=setInterval(go,700);addEventListener('message',ev=>{if(ev.origin===FROM)clearInterval(iv)},{once:false})})();
+</script>
+<script>
 // the home-screen icon follows the season and the holidays (drawn by tools/make-icons.py into icons/): a holiday's icon on and around its
 // day, otherwise the season's, by the game's own seasons (March-May spring, June-August summer, September-November fall, December-February
 // winter). Set before the page is added to a home screen, so the icon it gets is today's
@@ -2990,7 +3009,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.30';
+const GAME_VER='v21.31';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
