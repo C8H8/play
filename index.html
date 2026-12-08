@@ -2020,14 +2020,31 @@ function railRuns(Rg){const R=Rg._rail;if(!R||!R.length)return;const G_=new Map(
         const ya=(A[2]+1)*VS,yb=(Bp[2]+1)*VS;furnSpecs.push(['grail',A[0]*VS,ya,A[1]*VS,0,{seg:[(Bp[0]-A[0])*VS,yb-ya,(Bp[1]-A[1])*VS],d:(A.d||0)*VS,end:!w[k+1]||Bp[8]?0:(k+2>=n||!w[k+2])?1:0,d1:(Bp.d||0)*VS,start:k===0||!w[k-1]?1:0,n:[Math.cos(A[3])*A[6],-Math.sin(A[3])*A[6]]}])}}}}
 // one section of a run (F: the furniture box builder; boxes long along their own x, turned by ry and tilted by rz): the W-beam (face and
 // its two ridges) from this point to the next, a post at this point (and at the run's last point), a flared end where a run stops
-function railSeg(F,o){const[dx,dy,dz]=o.seg,L=Math.hypot(dx,dz);if(L<.01)return;const ry=Math.atan2(-dz,dx),rz=Math.atan2(dy,L),len=Math.hypot(L,dy)+.02,mx=dx/2,mz=dz/2,my=dy/2,st=0xb8bcb8,rd=0xa4a8a4,dk=0x6a6e70;
-  F(len,.3,.05,st,mx,my+.6,mz,ry,rz);F(len,.05,.12,rd,mx,my+.77,mz,ry,rz);F(len,.05,.12,rd,mx,my+.43,mz,ry,rz);
-  const post=(x,y,z,d)=>{F(.12,.82+d,.12,dk,x,y+(.82-d)/2-.02,z,ry);F(.1,.1,.08,dk,x,y+.6,z,ry)};post(0,0,0,o.d||0);
-  if(o.end)post(dx,dy,dz,o.d1||0);
-  // flared ends (bent back away from the road) where a run starts or stops
-  const ux=dx/L,uz=dz/L,nx=o.n?o.n[0]:0,nz=o.n?o.n[1]:0,flare=(px,py,pz,sg)=>{const qx=px+sg*ux*.34+nx*.16,qz=pz+sg*uz*.34+nz*.16,fx=qx-px,fz=qz-pz;
-    F(Math.hypot(fx,fz)+.02,.3,.05,st,(px+qx)/2,py+.6,(pz+qz)/2,Math.atan2(-fz,fx))};
-  if(o.start)flare(0,0,0,-1);if(o.end)flare(dx,dy,dz,1)}
+function railSeg(F,o,X,Y,Z){const[dx,dy,dz]=o.seg;if(Math.hypot(dx,dz)<.01)return;const g=RAIL_G,st=0xb8bcb8,rd=0xa4a8a4,dk=0x6a6e70;
+  // the beam, pixelated: the line between the two posts walked cell by cell over a grid fixed to the world (RAIL_G a side, so the sections
+  // of a run, and runs side by side, step on the same grid), every cell it passes through (4-connected, so the beam has no see-through
+  // corners), cells in a straight row at the same height joined into one block; heights step on the same grid. Each block is the beam's
+  // face (a grid cell thick) with its middle ridge standing a little proud either side
+  const line=(x0,y0,z0,x1,y1,z1,last)=>{const cells=[];let ix=Math.floor(x0/g),iz=Math.floor(z0/g);const ex=Math.floor(x1/g),ez=Math.floor(z1/g),ux=x1-x0,uz=z1-z0,
+      sx=Math.sign(ux),sz=Math.sign(uz),tdx=sx?g/Math.abs(ux):1e9,tdz=sz?g/Math.abs(uz):1e9;
+    let tx=sx?((sx>0?(ix+1)*g-x0:x0-ix*g)/Math.abs(ux)):1e9,tz=sz?((sz>0?(iz+1)*g-z0:z0-iz*g)/Math.abs(uz)):1e9,t=0;
+    for(let k=0;k<4096;k++){const ty=Math.min(1,t);cells.push([ix,iz,y0+(y1-y0)*Math.min(1,(t+Math.min(tx,tz,1))/2)]);if(ix===ex&&iz===ez)break;if(tx<tz){t=tx;tx+=tdx;ix+=sx}else{t=tz;tz+=tdz;iz+=sz}}
+    if(!last&&cells.length>1)cells.pop(); // (the last cell is the next section's first)
+    const major=Math.abs(ux)>=Math.abs(uz);let r=null;
+    const flush=()=>{if(!r)return;const n=r.b-r.a+1,yq=Math.round(r.y/g)*g;let cx,cz,w,d;
+      if(major){cx=(r.a+r.b+1)/2*g;cz=(r.k+.5)*g;w=n*g;d=g}else{cz=(r.a+r.b+1)/2*g;cx=(r.k+.5)*g;w=g;d=n*g}
+      F(w,.3,d,st,cx-X,yq-Y+.6,cz-Z);F(w+(major?0:.03),.08,d+(major?.03:0),rd,cx-X,yq-Y+.6,cz-Z);r=null};
+    for(const[cx_,cz_,y]of cells){const k=major?cz_:cx_,m=major?cx_:cz_,yq=Math.round(y/g);
+      if(r&&r.k===k&&Math.round(r.y/g)===yq&&(m===r.b+1||m===r.a-1)){if(m>r.b)r.b=m;else r.a=m}else{flush();r={k,a:m,b:m,y}}}
+    flush()};
+  line(X,Y,Z,X+dx,Y+dy,Z+dz,!!o.end);
+  // posts, square to the grid, at this point (and the run's last), down to the ground
+  const post=(x,y,z,d)=>{const cx=(Math.floor(x/g)+.5)*g,cz=(Math.floor(z/g)+.5)*g;F(2*g,.82+d,2*g,dk,cx-X,y-Y+(.82-d)/2-.02,cz-Z)};
+  post(X,Y,Z,o.d||0);if(o.end)post(X+dx,Y+dy,Z+dz,o.d1||0);
+  // flared ends (bent back away from the road) where a run starts or stops, stepped the same way
+  const L=Math.hypot(dx,dz),ux=dx/L,uz=dz/L,nx=o.n?o.n[0]:0,nz=o.n?o.n[1]:0;
+  if(o.start)line(X,Y,Z,X-ux*.36+nx*.18,Y,Z-uz*.36+nz*.18,true);if(o.end)line(X+dx,Y+dy,Z+dz,X+dx+ux*.36+nx*.18,Y+dy,Z+dz+uz*.36+nz*.18,true)}
+const RAIL_G=1/16; // (the rail's pixel: 1/16 m, an eighth of a block)
 // ---- street paint for towns whose crossings move (layout 4 on: leaning, bending and cut streets, 3- and 5-corner blocks, the parts of
 // a big city). Worked out from the streets' own centre lines rather than from the grid: two streets that just carry on through a point
 // (nothing else meets there, and they turn less than 40 degrees) are joined into one line, so the paint runs on through it; anywhere a
@@ -2929,7 +2946,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.26';
+const GAME_VER='v21.27';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
@@ -5413,7 +5430,7 @@ function buildFurn(sp){
   case'lily':{F(.34,.012,.3,pick([0x3a7a2a,0x4a8a32,0x2e6a24]),0,0,0);F(.08,.013,.15,0x2a4a1a,.1,.001,0);if(rng()<.3){F(.08,.05,.08,pick([0xf0b0c8,0xf8f0e8]),-.04,.03,.02);F(.03,.03,.03,0xf0d040,-.04,.06,.02)}break}
   case'lounger':{const c=pick([0xe8e8e0,0x3a7aa8,0xd8a030]);F(.6,.06,1.8,c,0,.32,0);F(.6,.5,.06,c,0,.55,-.92,0);for(const sx of[-1,1])for(const sz of[-1,1])F(.04,.3,.04,0xb8bcc0,sx*.26,.15,sz*.8);break}
   case'rdash':{paintLine(sp,F,1.5,.12,0xd8b030);break}
-  case'grail':{if(sp[5]&&sp[5].seg){railSeg(F,sp[5]);break}if(sp[5]&&sp[5].off)break;const d=(sp[5]||{}).d||0,st=0xb8bcb8,dk=0x6a6e70;F(.05,.3,1.54,st,0,.6,0);F(.12,.05,1.54,0xa4a8a4,0,.77,0);F(.12,.05,1.54,0xa4a8a4,0,.43,0);F(.12,.82+d,.12,dk,.06,(.82-d)/2-.02,-.7);F(.08,.1,.1,dk,.03,.6,-.7);break}
+  case'grail':{if(sp[5]&&sp[5].seg){railSeg(F,sp[5],sp[1],sp[2],sp[3]);break}if(sp[5]&&sp[5].off)break;const d=(sp[5]||{}).d||0,st=0xb8bcb8,dk=0x6a6e70;F(.05,.3,1.54,st,0,.6,0);F(.12,.05,1.54,0xa4a8a4,0,.77,0);F(.12,.05,1.54,0xa4a8a4,0,.43,0);F(.12,.82+d,.12,dk,.06,(.82-d)/2-.02,-.7);F(.08,.1,.1,dk,.03,.6,-.7);break}
   case'roofac':{F(.9,.6,.7,0x9a9c9a,0,.3,0);for(let i=0;i<5;i++)F(.86,.02,.02,0x5a5c5a,0,.1+i*.1,.36);F(.5,.04,.5,0x3a3c3a,0,.62,0);F(.08,.3,.08,0x6a6c6a,.4,.15,-.4);break}
   case'roofvent':{F(.12,.55,.12,0x6a6c70,0,.27,0);F(.22,.06,.22,0x4a4c50,0,.58,0);if(rng()<.6)F(.1,.35,.1,0x6a6c70,.4,.17,.2);break}
   case'porch':{// every edge sits on the 1/32 m texture-pixel grid of the blocks underneath: slab 4 blocks x 2, posts 4 px square, canopy 3 px thick
