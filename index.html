@@ -2990,7 +2990,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.28';
+const GAME_VER='v21.29';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
@@ -6582,6 +6582,16 @@ function hurtZombie(z,dmg,dir,by){hitMark(by,false);
 }
 
 // ---------------- physics
+// ---- climbing up and over things (mantling): pushing into something and jumping (or, swimming, just swimming into it) looks at what's in
+// front: the top of it within reach (from the ground about 2.3 m, mid-jump or out of water about 1.3 m above your feet), room to stand
+// on it, and room to rise to it where you are. Then you pull yourself up (rising first, then forward onto the top) and carry on: over a
+// wall or a fence only a block thick you come off the far side, a vault. Water: one block up out of a pond or river is easy
+function tryMantle(p,dx,dz,PH,maxUp,minUp){const r=.28,y=p.pos.y,a=r+.38,tx=p.pos.x+dx*a,tz=p.pos.z+dz*a;
+  if(!hit(p.pos.x+dx*(r+.12),y+.1,p.pos.z+dz*(r+.12),.1,Math.max(.3,Math.min(maxUp,.9))))return false; // (nothing in front to climb)
+  const top=supportTop(tx,y+.05,y+maxUp,tz,.2);if(top<-1e8)return false;const dh=top-y;if(dh<minUp||dh>maxUp+1e-3)return false;
+  if(hit(tx,top+.01,tz,r,PH)||hit(p.pos.x,y+.05,p.pos.z,r*.9,dh+PH-.05)||hit((p.pos.x+tx)/2,top+.01,(p.pos.z+tz)/2,r*.9,PH))return false;
+  p.mantle={t:0,dur:.26+dh*.3,x0:p.pos.x,y0:y,z0:p.pos.z,x1:tx,y1:top+.002,z1:tz,dx,dz};p.vel.set(0,0,0);p.crawl=false;p.crouch=false;
+  try{if(p.i===0)SND.step&&SND.step(get(vc(tx),vc(top-.05),vc(tz)))}catch(e){}return true}
 function hit(x,y,z,hw,h){
   const x0=vc(x-hw),x1=vc(x+hw-1e-4),y0=vc(y),y1=vc(y+h-1e-4),z0=vc(z-hw),z1=vc(z+hw-1e-4);
   for(let ix=x0;ix<=x1;ix++)for(let iy=y0;iy<=y1;iy++)for(let iz=z0;iz<=z1;iz++){const b=get(ix,iy,iz);if(!b||b===17||b===255)continue;const sh=SH[b];if(!sh)return true;
@@ -7316,16 +7326,28 @@ function updatePlayer(p,dt){
   if(p.creative&&inp.jump&&!p.jumpHeld){const t=performance.now();if(!p.fly&&t-(p.lastJump||0)<300){p.fly=true;msg(p,'Flying: jump to rise, crouch to sink, sink to the ground to land')}p.lastJump=t}p.jumpHeld=!!inp.jump;
   if(p.fly&&!p.devFly&&inp.crouch&&p.grounded){p.fly=false;msg(p,'Landed')}
   if(p.devFly&&inp.jump){p.devFly=false;p.fly=false}if(!p.creative&&!p.devFly)p.fly=false;
-  if(p.fly){const fs=sprint?18:9;p.vel.x=mx*fs;p.vel.z=mz*fs;p.vel.y=(inp.jump?1:0)*8-(inp.crouch?1:0)*8;p.crouch=false}
-  else if(p.swim){p.vel.x*=.55;p.vel.z*=.55;p.vel.y=inp.jump?3:Math.max(p.vel.y,-1.6)}
+  // climbing up and over (tryMantle): a jump into something, a jump held while you're in the air against a ledge, or swimming into a bank
+  {const jt=inp.jump&&!p.mJump;p.mJump=!!inp.jump;
+    if(!p.mantle&&!p.fly&&!p.vehicle&&!p.onLadder&&!p.sleeping){const ml=Math.hypot(mx,mz),dx=ml>.2?mx/ml:-Math.sin(p.yaw),dz=ml>.2?mz/ml:-Math.cos(p.yaw);
+      if(p.swim){if((inp.jump||ml>.2)&&(p.swimPush=(ml>.2?(p.swimPush||0)+dt:0),inp.jump||p.swimPush>.2))tryMantle(p,dx,dz,PH,1.35,.15)}
+      else if(jt&&p.grounded&&ml>.2)tryMantle(p,dx,dz,PH,2.3,.55);
+      else if(inp.jump&&!p.grounded&&ml>.2&&p.vel.y<5)tryMantle(p,dx,dz,PH,1.3,.3)}}
+  const mant=!!p.mantle;
+  if(mant){const M=p.mantle;M.t+=dt;const k=Math.min(1,M.t/M.dur),up=Math.min(1,k/.6),fw=Math.max(0,Math.min(1,(k-.4)/.6));
+    p.pos.y=M.y0+(M.y1-M.y0)*(1-(1-up)*(1-up));p.pos.x=M.x0+(M.x1-M.x0)*fw;p.pos.z=M.z0+(M.z1-M.z0)*fw;p.vel.set(0,0,0);p.grounded=false;
+    if(k>=1){p.mantle=null;p.grounded=true;p.vel.x=M.dx*2.4;p.vel.z=M.dz*2.4}}
+  else if(p.fly){const fs=sprint?18:9;p.vel.x=mx*fs;p.vel.z=mz*fs;p.vel.y=(inp.jump?1:0)*8-(inp.crouch?1:0)*8;p.crouch=false}
+  else if(p.swim){p.vel.x*=.55;p.vel.z*=.55;
+    // in water: jump swims up, crouch dives, otherwise you float up to the surface and bob there (you used to sink slowly)
+    const headIn=get(vc(p.pos.x),vc(p.pos.y+1.35),vc(p.pos.z))===255;p.vel.y=inp.jump?3.2:inp.crouch?-2.2:headIn?Math.min(1.4,Math.max(p.vel.y,-1.6)+5*dt):Math.max(p.vel.y,-1.6)}
   else if(inp.jump&&p.grounded){p.vel.y=8.2;p.grounded=false;p.airSprint=sprint}
   if(p.grounded&&p.vel.y<=0)p.airSprint=false;
-  p.onLadder=false;if(!p.fly&&ladderAt(p)){ // (flying past a ladder doesn't catch you)
+  p.onLadder=false;if(!p.fly&&!mant&&ladderAt(p)){ // (flying past a ladder doesn't catch you)
    p.vel.y=(inp.jump||inp.f>0)?3.4:inp.f<0?-3.4:-.5;p.grounded=true;p.onLadder=true}
   // flying over ground that hasn't loaded yet: straight through (outside the loaded area every block reads as bedrock, which pushed
   // fliers down); once it loads, anything you're inside lifts you out (flyFree)
   if(p.fly&&!chunkReadyAt(p.pos.x,p.pos.z)){p.pos.x+=p.vel.x*dt;p.pos.z+=p.vel.z*dt;p.pos.y=clamp(p.pos.y+p.vel.y*dt,VS,(H-3)*VS);p.grounded=false}
-  else moveEnt(p,dt,.3,PH);vehPush(p,.3,PH);
+  else if(!mant){moveEnt(p,dt,.3,PH);vehPush(p,.3,PH)}
   if(p.pos.y<-4)respawn(p);
   {const w0=p.walk;p.walk+=dt*l*sp*1.6;if(p.i===0&&p.grounded&&!p.fly&&Math.floor(w0/Math.PI)!==Math.floor(p.walk/Math.PI))SND.step&&SND.step(get(vc(p.pos.x),vc(p.pos.y-.05),vc(p.pos.z)))}
   p.eye+=(p.pos.y+(p.crawl?.32:p.crouch?.95:1.6)-p.eye)*Math.min(1,dt*14);
@@ -7349,7 +7371,7 @@ function updatePlayer(p,dt){
   b.legL.rotation.x=sw;b.legR.rotation.x=-sw;b.armL.rotation.x=-sw*.6;b.armR.rotation.x=-.6-p.swing*1.2;b.head.rotation.x=-p.pitch*.5;
   // your avatar's movement styles (player 1): climbing, swimming, jumping, falling, running or walking, each in the style picked in the
   // Avatar tab. The arm holding a tool still swings it
-  {const ok=p.i===0&&!p.crawl&&!p.emote&&!p.vehicle&&!p.sleeping&&WAL.eq.mv,st=!ok?null:p.onLadder?'climb':p.swim?'swim':!p.grounded&&p.vel.y>1.5?'jump':!p.grounded&&p.vel.y<-4?'fall':l>.1?(p.sprinting?'run':'walk'):null;
+  {const ok=p.i===0&&!p.crawl&&!p.emote&&!p.vehicle&&!p.sleeping&&WAL.eq.mv,st=!ok?null:p.onLadder||p.mantle?'climb':p.swim?'swim':!p.grounded&&p.vel.y>1.5?'jump':!p.grounded&&p.vel.y<-4?'fall':l>.1?(p.sprinting?'run':'walk'):null;
     if(st){const r=movePose(b,st,WAL.eq.mv[st],st==='walk'||st==='run'?p.walk*.5:performance.now()/1000*MV_RATE[st]);b.g.rotation.order='YXZ';b.g.rotation.x=r.rx;b.g.rotation.z=r.rz;b.g.position.y+=r.y;b.head.rotation.x=-p.pitch*.5;if(p.swing>.02)b.armR.rotation.x=-.6-p.swing*1.2;p.mvPose=true}
     else if(p.mvPose){p.mvPose=false;b.g.rotation.x=b.g.rotation.z=0;b.armL.rotation.z=b.armR.rotation.z=b.legL.rotation.z=b.legR.rotation.z=0}}
   if(p.crawl){b.g.rotation.order='YXZ';b.g.rotation.x=1.5;b.g.position.y+=.17;const c=Math.sin(p.walk*.5)*.5;b.armL.rotation.x=-2.6+c;b.armR.rotation.x=-2.6-c;b.legL.rotation.x=c*.4;b.legR.rotation.x=-c*.4;b.head.rotation.x=-1.2}
