@@ -2884,7 +2884,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.20';
+const GAME_VER='v21.21';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
@@ -3771,7 +3771,7 @@ function paintFlush(){if(!paintTouched.size)return;
 function paintClear(x0,z0,x1,z1){for(const[k,T]of paintTiles)if(T.bx>=x0&&T.bx<x1&&T.bz>=z0&&T.bz<z1){paintTiles.delete(k);if(inWin(T.bx,T.bz)){const o=(md(T.bz)*W+md(T.bx))*4;paintIdxD[o+3]=0}}paintIdx.needsUpdate=true}
 const PAINTU={paintIdx:{value:paintIdx},paintAtlas:{value:paintAtlas},pW:{value:W}};
 FLU.dlH.value=hTex;
-const RTU={snowA:{value:0},rtVox:{value:rtTex},hTex:{value:hTex},rtOrigin:{value:new V3()},rtSize:{value:new V3(RTW.X,H,RTW.Z)},sunDirU:{value:new V3(0,1,0)},sunK:{value:1},wet:{value:0},rtime:{value:0},rtSunN:{value:56},rtAOk:{value:1}};
+const RTU={snowA:{value:0},rtVox:{value:rtTex},hTex:{value:hTex},rtOrigin:{value:new V3()},rtSize:{value:new V3(RTW.X,H,RTW.Z)},sunDirU:{value:new V3(0,1,0)},sunColU:{value:new V3(1,1,1)},sunK:{value:1},wet:{value:0},rtime:{value:0},rtSunN:{value:56},rtAOk:{value:1}};
 // the ray-tracing volume follows the camera in 16-block steps. Moving it shifts the data already there and only scans the newly exposed strips;
 // a block edit rescans just that column. (It used to rescan all 192x192 columns, 3.5 million cells, every 8 m.)
 function rtScanCol(x,z,ox,oz,R,Hd,full){const X=RTW.X,wx=ox+x,wz=oz+z;let top=0;if(full)for(let y=0;y<H;y++)R[x+X*(y+H*z)]=0;
@@ -3872,6 +3872,19 @@ vec3 pxReflF(){vec3 n=normalize(vPxN);
 #endif
 `;
 // how much each atlas tile soaks up rain (0 smooth, sheds it in fast trails .. 1 absorbent, only darkens where drops land)
+// ---- sheen and light through thin things, per atlas tile (the block shader looks them up by the texture a pixel comes from):
+// GLK how strong the sun's highlight is (0 none .. 1 mirror-like), GLP how tight it is (low: a broad soft sheen, like grass or a waxy leaf;
+// high: a small hard glint, like metal or wet tile), SSK how much sunlight comes through from behind (subsurface scattering: light enters
+// a thin material, scatters about inside and comes out the far side carrying its colour, the way a finger glows red held up to a light).
+// Rain makes everything outdoors shinier
+const GLK=new Float32Array(64),GLP=new Float32Array(64).fill(16),SSK=new Float32Array(64);let sheenDone=false;
+function sheenInit(){if(sheenDone)return;sheenDone=true;const T=TILE,set=(k,g,p_,ss=0)=>{if(T[k]!=null){GLK[T[k]]=g;GLP[T[k]]=p_;SSK[T[k]]=ss}};
+  for(const[k,g,p_,ss]of[['grassTop',.07,6,.12],['grassSide',.05,6,.08],['leaf',.1,10,.85],['bLeaf',.1,10,.85],['pLeaf',.12,14,.6],['mLeaf',.1,10,.9],
+    ['metal',.55,70],['iron',.3,60],['coal',.2,45],['glass',.8,220,.5],['water',.7,160],['tilef',.35,70],['trim',.16,30],['frame',.12,28],['wall',.06,10],
+    ['stone',.05,10],['conc',.04,8],['curbTop',.04,8],['curbSide',.04,8],['asph',.05,12],['asphTop',.06,12],['sludge',.35,40],
+    ['plank',.05,10],['bPlank',.05,10],['pPlank',.06,12],['mPlank',.05,10],['logTop',.04,8],['bTop',.04,8],['pTop',.05,10],['mTop',.04,8],
+    ['bark',.02,6],['bBark',.02,6],['pBark',.03,6],['mBark',.02,6],['brick',.02,6],['roofTop',.08,18],['roofSide',.06,14],['bed',.02,4,.3],['dirt',.01,4],['dirtTop',.01,4]])set(k,g,p_,ss||0)}
+const SHEENU={glK:{value:GLK},glP:{value:GLP},ssK:{value:SSK}};
 const RBABS=new Array(64).fill(.6),RBDBG={value:0},RBALL={value:0};let RAINB_APPLY=null;function rbInit(){if(RAINB_APPLY)return;const T=TILE,set=(k,v)=>{if(T[k]!=null)RBABS[T[k]]=v};
   for(const[k,v]of[['grassTop',.9],['grassSide',.9],['dirt',1],['dirtTop',1],['stone',.45],['coal',.45],['iron',.45],['conc',.55],['asph',.6],['asphTop',.6],['plank',.85],['bark',.9],['logTop',.9],['leaf',.7],['brick',.9],['metal',0],['bed',.4],['frame',.8],['sludge',.95],['wall',.75],['tilef',.1],['roofTop',.7],['roofSide',.7],['trim',.5],['curbTop',.55],['curbSide',.55],
     ['bBark',.9],['bTop',.9],['bPlank',.85],['bLeaf',.7],['pBark',.9],['pTop',.9],['pPlank',.85],['pLeaf',.7],['mBark',.9],['mTop',.9],['mPlank',.85],['mLeaf',.7]])set(k,v);
@@ -3919,7 +3932,7 @@ vec2 rainBlock(vec3 P,vec3 N,float s,float ab){float amt=rbRain;if(amt<.01)retur
   return vec2(dk,br);}
 `;
 function installVmatShader(){vmat.onBeforeCompile=sh=>{
-  Object.assign(sh.uniforms,RTU,PAINTU);sh.uniforms.mapL={value:atlasL};
+  sheenInit();Object.assign(sh.uniforms,RTU,PAINTU,SHEENU);sh.uniforms.mapL={value:atlasL};
   // shaped blocks (branches, chipped and broken blocks, slabs, stairs, window trim): corners that sit inside a block are snapped to
   // the pixel level's grid (cells anchored to the 1 m texture tiles, like the textures) and kept inside their own block. Each corner
   // knows which side of its box it's on (aSide, from the mesher): the low side rounds down and the high side rounds up, so every box
@@ -3929,7 +3942,7 @@ function installVmatShader(){vmat.onBeforeCompile=sh=>{
   sh.vertexShader='uniform vec3 uCamP;varying vec3 vRtW,vRtN;attribute vec4 aBl;attribute float aBlT;attribute float aSide;varying vec4 vBl;varying float vBlT;\n'+PXLV_GLSL+
     'float bxSnap(float w,float s,float hi){float b=w/.5;if(abs(b-floor(b+.5))<.004)return w;float c=s/16.,t=floor(w),f=(w-t)/c,r=min((hi>.5?ceil(f-.001):floor(f+.001))*c,1.),b0=floor(b)*.5;return clamp(t+r,b0,b0+.5);}\n'+
     sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n{vec3 w_=(modelMatrix*vec4(transformed,1.)).xyz;float s_=pxSd(length(w_.xz-uCamP.xz)*2.);if(s_>1.01){float a_=max(aSide-1.,0.);vec3 hi_=vec3(mod(a_,2.),mod(floor(a_/2.),2.),floor(a_/4.));vec3 o_=vec3(bxSnap(w_.x,s_,hi_.x),bxSnap(w_.y,s_,hi_.y),bxSnap(w_.z,s_,hi_.z));transformed+=(o_-w_)/length(modelMatrix[0].xyz);}}\nvRtW=(modelMatrix*vec4(transformed,1.)).xyz;vRtN=normalize(mat3(modelMatrix)*objectNormal);vBl=aBl;vBlT=aBlT;');
-  sh.fragmentShader=`uniform sampler2D mapL;varying vec3 vRtW,vRtN;varying vec4 vBl;varying float vBlT;uniform sampler2D paintIdx,paintAtlas;uniform float pW;uniform vec3 rtOrigin,rtSize,sunDirU;uniform float sunK,wet,rtime,rtSunN,rtAOk,snowA;uniform sampler2D hTex;
+  sh.fragmentShader=`uniform sampler2D mapL;varying vec3 vRtW,vRtN;varying vec4 vBl;varying float vBlT;uniform sampler2D paintIdx,paintAtlas;uniform float pW;uniform vec3 rtOrigin,rtSize,sunDirU,sunColU;uniform float glK[64],glP[64],ssK[64];float shM_=-1.;uniform float sunK,wet,rtime,rtSunN,rtAOk,snowA;uniform sampler2D hTex;
 #ifdef RTX
 uniform highp sampler3D rtVox;
 #endif
@@ -3995,6 +4008,25 @@ float getShadowMask(){float s=1.;vec3 n=normalize(vRtN),P=pxWorld();
     if(es>.5&&hn*.3+pn*.7<snowA*1.3-.12){diffuseColor.rgb=vec3(.86,.89,.94)*(.9+.1*hn);}}
   if(wet>0.){vec2 hc=(vRtW.xz/.5-rtOrigin.xz)/rtSize.xz;float top=texture2D(hTex,hc).r*255.;float ex=(hc.x<0.||hc.y<0.||hc.x>1.||hc.y>1.)?1.:step(top-1.05,vRtW.y/.5+.02);
     diffuseColor.rgb*=1.-.4*wet*ex;}`)
+    .replace('#include <envmap_fragment>',`
+  // sheen and light through: the sun's highlight (Blinn-Phong, its strength and tightness by material, wetter = shinier, stronger at
+  // glancing angles), held back by the same shadow as the sun's light; and on thin things, sunlight from behind coming through, tinted by
+  // the material (strongest looking towards the sun through it, and a softer glow on any face turned away from the sun). Whether the sun
+  // reaches the far side is traced from just beyond the block (Ultra), so a leaf in the shade of other leaves only glows faintly
+  {vec2 tt_=vec2(floor(vUv.x*${ACOLS}.),floor((1.-vUv.y)*${AROWS}.));int ti_=int(tt_.y*${ACOLS}.+tt_.x+.5);
+   if(ti_>=0&&ti_<64&&sunDirU.y>-.05){vec3 n_=normalize(vRtN),P_=pxWorld(),V_=normalize(cameraPosition-P_),L_=normalize(sunDirU);
+    float dl_=dot(n_,L_),lum_=dot(texelColor.rgb,vec3(.3,.59,.11));
+    if(shM_<0.)shM_=getShadowMask();
+    float k_=glK[ti_];if(wet>0.&&n_.y>-.5){vec2 hc_=(P_.xz/.5-rtOrigin.xz)/rtSize.xz;float ex_=(hc_.x<0.||hc_.y<0.||hc_.x>1.||hc_.y>1.)?1.:step(texture2D(hTex,hc_).r*255.-1.05,P_.y/.5+.02);k_=mix(k_,max(k_,.45),wet*ex_);}
+    if(k_>0.&&dl_>0.){vec3 h_=normalize(L_+V_);float pw_=glP[ti_]*(1.+wet*2.),fr_=.65+.35*pow(1.-max(dot(n_,V_),0.),5.);
+      float sp_=k_*fr_*pow(max(dot(n_,h_),0.),pw_)*(pw_+8.)/10.*(.55+lum_*1.2);outgoingLight+=sunColU*sp_*shM_*smoothstep(0.,.08,dl_);}
+    float ss_=ssK[ti_];if(ss_>0.&&dl_<.05){float th_=.55;
+#ifdef RTX
+      th_=mix(.15,1.,rtTrace(P_/.5-n_*1.06,L_,int(rtSunN*.5)));
+#endif
+      float fw_=pow(max(dot(-V_,L_),0.),4.),bk_=max(-dl_,0.);vec3 tc_=diffuseColor.rgb*vec3(1.25,1.45,.75)+vec3(.04,.05,0.);
+      outgoingLight+=sunColU*tc_*ss_*th_*(fw_*3.2+bk_*.9)*sunK;}}}
+#include <envmap_fragment>`)
     .replace('#include <aomap_fragment>',`#include <aomap_fragment>
 #ifdef RTX
   if(rtAOk>.5){float aoK=1.-smoothstep(1.,2.,shLd(pxWorld()));if(aoK>0.)reflectedLight.indirectDiffuse*=mix(1.,rtAO(),aoK);}
@@ -4007,6 +4039,8 @@ float getShadowMask(){float s=1.;vec3 n=normalize(vRtN),P=pxWorld();
   // the flashlight beam lands on blocks too
   if(typeof FLU!=='undefined'){Object.assign(sh.uniforms,FLU);sh.fragmentShader=FL_GLSL+vrInject(sh.fragmentShader,'vRtW').replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );','gl_FragColor = vec4( outgoingLight, diffuseColor.a );\n'+FL_ADD.replace(/vPxW/g,'vRtW').replace(/vPxN/g,'vRtN'))}
   // manholes: the road's top is cut round the lid and its rim, pixel for pixel the same cells as the rim's outer edge
+  // (the sun's shadow the lighting works out is kept for the sheen, so it isn't traced twice)
+  {const fs=sh.fragmentShader,mi=fs.indexOf('void main() {');if(mi>0)sh.fragmentShader=fs.slice(0,mi)+fs.slice(mi).replace(/\* getShadowMask\(\)/g,'* (shM_=getShadowMask())')}
   sh.uniforms.uMan=MANU;sh.fragmentShader=sh.fragmentShader.replace('void main() {','uniform vec3 uMan[8];\nvoid main() {\nif(vRtN.y>.5&&abs(vRtW.y-'+((G+1)*VS).toFixed(4)+')<.01){for(int i=0;i<8;i++){vec3 m_=uMan[i];if(m_.z<.5)continue;vec2 q_=floor((vRtW.xz-m_.xy)*16.)+.5;if(dot(q_,q_)<=81.36)discard;}}\n');
 }};
 
@@ -4694,7 +4728,7 @@ function mwInit(){try{if(typeof Worker==='undefined'||MW.w)return;
   const fns=[gridRoad,gridMask,stLen,stAt,h3,quv,pushUV,gpatch,groundBlend,quad,wpoly,stairWedge,winTrim,roomAt,townAt,coCell,coAt,mGrow,meshChunk,meshCoarse].map(f=>f.toString()).join('\n');
   const arrows=`const isOpq=${isOpq.toString()};const gKind=${gKind.toString()};const isRoad=${isRoad.toString()};const isWalk=${isWalk.toString()};const coSolid=${coSolid.toString()};const nbFill=${nbFill.toString()};const coCnt=new Uint16Array(256),coTop=new Uint16Array(256);`;
   const pre=`let SH,BTOP,BOTFULL,TILE_OF,TILE,TILE_BR,BRANCH,BASE_OF,FACES,FACE_UV,FULLBOX,TRIMC,GPAL,WALK,CS,H,G,P,GSLOTS,TS,ACOLS,AW,AH,LAZYM,CO_HALF,CS2,GAPC,LIMC;
-const GMC=new Map();let seed=0,W=0,BX=0,BZ=0,vox=null,HM=null,towns=[],MANS=new Set(),BWOOD=new Map(),winIdx=new Map(),trimOff=new Set();const coMemo=new Map();
+const GMC=new Map();const WORLD={sp:0};let seed=0,W=0,BX=0,BZ=0,vox=null,HM=null,towns=[],MANS=new Set(),BWOOD=new Map(),winIdx=new Map(),trimOff=new Set();const coMemo=new Map();
 let mCap=1<<15,mP=new Uint16Array(mCap*3),mN=new Int8Array(mCap*3),mC=new Uint8Array(mCap*3),mU=new Uint16Array(mCap*2),mI=new Uint32Array(mCap*1.5),mB=new Uint8Array(mCap*4),mT=new Uint8Array(mCap),mS=new Uint8Array(mCap);
 let mv=0,mi=0,qBT=0;const qB=new Uint8Array(4),gGrid=new Uint8Array(25);
 const vi=(x,y,z)=>(y*W+(z-BZ))*W+(x-BX);
@@ -4702,7 +4736,7 @@ function get(x,y,z){const lx=x-BX,lz=z-BZ;if(lx<0||lz<0||lx>=W||lz>=W||y<0)retur
 const hm=(x,z)=>{const lx=x-BX,lz=z-BZ;if(lx<0||lz<0||lx>=W||lz>=W)return 0;return HM[lz*W+lx]};
 function manCell(x,z){return MANS.has(x*65536+z)}`;
   const main=`onmessage=e=>{const d=e.data;if(d.init){Object.assign(self,d.init);({SH,BTOP,BOTFULL,TILE_OF,TILE,TILE_BR,BRANCH,BASE_OF,FACES,FACE_UV,FULLBOX,TRIMC,GPAL,WALK,CS,H,G,P,GSLOTS,TS,ACOLS,AW,AH,LAZYM,CO_HALF}=d.init);CS2=CS+2;GAPC=new Int16Array(CS2*CS2);LIMC=new Int16Array(CS*CS);return}
-  try{W=d.LW;BX=d.BX;BZ=d.BZ;vox=d.vox;HM=d.hm;towns=d.towns;MANS=new Set(d.mans);BWOOD=new Map(d.bw);winIdx=new Map(d.win);trimOff=new Set(d.trim);LAZYM=d.lazy;CO_HALF=d.half;seed=d.seed;
+  try{W=d.LW;BX=d.BX;BZ=d.BZ;vox=d.vox;HM=d.hm;towns=d.towns;MANS=new Set(d.mans);BWOOD=new Map(d.bw);winIdx=new Map(d.win);trimOff=new Set(d.trim);LAZYM=d.lazy;CO_HALF=d.half;seed=d.seed;WORLD.sp=d.sp|0;
     const r=d.co?meshCoarse(d.cx,d.cz,d.co,d.nL):meshChunk(d.cx,d.cz,d.nL,d.prC,d.gfx);r.id=d.id;r.cx=d.cx;r.cz=d.cz;r.co=d.co|0;
     const tr=[];for(const k of['mP','mN','mC','mU','mB','mT','mS','mI','GP','GN','GI','GUV','TP','TU','TC','TG','TI'])if(r[k])tr.push(r[k].buffer);postMessage(r,tr)}
   catch(err){postMessage({id:d.id,cx:d.cx,cz:d.cz,err:String(err&&err.stack||err)})}}`;
@@ -4739,7 +4773,7 @@ function mwRequest(cx,cz,nL,prC,co){if(MW.pend.size>=MW.max)return false;if(MW.s
   const tw=[];for(const t of towns)if(t.x0-4<=x0+CS+PAD&&t.x1+4>=x0-PAD&&t.z0-4<=z0+CS+PAD&&t.z1+4>=z0-PAD)tw.push({x0:t.x0,z0:t.z0,x1:t.x1,z1:t.z1,air:t.air,mg:t.mg,gx:t.gx,gz:t.gz,cut:t.cut,seg:t.seg});
   const mans=[];for(const m of manholes)if(m.x>=x0-2&&m.x<=x0+CS+1&&m.z>=z0-2&&m.z<=z0+CS+1)for(let a=0;a<2;a++)for(let b=0;b<2;b++)mans.push((m.x+a)*65536+m.z+b);
   const id=++MW.id;MW.sent++;MW.pend.set(k,{id,cx,cz,co:co|0,tok:MW.tok[k]|0});
-  MW.ws[(MW.rr=(MW.rr+1)%MW.ws.length)].postMessage({id,cx,cz,nL,prC,gfx:GFX,LW,BX,BZ,vox:v,hm:hmL,towns:tw,mans,bw,win,trim,lazy:LAZYM,half:CO_HALF,seed,co:co|0},[v.buffer,hmL.buffer]);return true}
+  MW.ws[(MW.rr=(MW.rr+1)%MW.ws.length)].postMessage({id,cx,cz,nL,prC,gfx:GFX,LW,BX,BZ,vox:v,hm:hmL,towns:tw,mans,bw,win,trim,lazy:LAZYM,half:CO_HALF,seed,co:co|0,sp:WORLD.sp|0},[v.buffer,hmL.buffer]);return true} // (sp: the world's layout, which some of the copied functions read)
 function mwDone(r){const k=slotOf(r.cx,r.cz),p=MW.pend.get(k);if(!p||p.id!==r.id)return;MW.pend.delete(k);
   if(r.err){console.warn('Dead Ground: chunk worker error, meshing on the main thread\n'+r.err);if(++MW.fails>2)MW.ok=false;return}
   // stale: rebuilt here meanwhile, its slot now holds another chunk, or it's no longer meant to be full detail
@@ -11468,7 +11502,7 @@ function render(){
   // parts of parked cars, crates and beds that are switched off or stood in for); anything that was skipped is brought fully up to
   // date the first frame it's shown again
   fastMW(scene);if(!WFZ)try{farSkyTick(Math.min(.1,(performance.now()-(FARS.last||performance.now()))/1000));FARS.last=performance.now()}catch(e){skyMat.uniforms.farOn.value=0}
-  if(!WFZ){RTU.sunDirU.value.copy(SUN_DIR);RTU.sunK.value=clamp(sun.intensity*1.5,0,1);RTU.wet.value=WX.wet;RTU.rtime.value=performance.now()/1000}
+  if(!WFZ){RTU.sunDirU.value.copy(SUN_DIR);RTU.sunK.value=clamp(sun.intensity*1.5,0,1);RTU.sunColU.value.set(sun.color.r,sun.color.g,sun.color.b).multiplyScalar(sun.intensity);RTU.wet.value=WX.wet;RTU.rtime.value=performance.now()/1000}
   if(!running){const t=performance.now()/1000*.05;introCam.position.set(spawn.x+Math.cos(t)*48,32,spawn.z+Math.sin(t)*48);introCam.lookAt(spawn.x,12,spawn.z);introCam.far=farView()+60;
     introCam.aspect=w/h;introCam.updateProjectionMatrix();renderView(introCam,0,0,0,w,h,false);return}
   const n=players.length,vw=w/n;
