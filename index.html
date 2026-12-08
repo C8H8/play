@@ -1344,7 +1344,7 @@ function flipLot(lx,lz,SX,SZ,fn){const n0={};for(const k of SPEC_KEYS)n0[k]=SCRA
     if(x===x2&&z===z2){if(SW[a])setv(x,y,z,sw(a));continue}if(a!==b||SW[a]){setv(x,y,z,sw(b));setv(x2,y,z2,sw(a))}}
   const P2=(o,kx,kz)=>{o[kx]=WX-o[kx];o[kz]=WZ-o[kz]},rect=o=>{const a=o.x0,b=o.z0;o.x0=A-o.x1;o.x1=A-a;o.z0=Bz-o.z1;o.z1=Bz-b};
   const from=k=>SCRATCH[k].slice(n0[k]);
-  for(const w of from('winSpecs')){if(w[3]){w[0]=A-(w[0]+3);w[2]=Bz-w[2]}else{w[0]=A-w[0];w[2]=Bz-(w[2]+3)}}
+  for(const w of from('winSpecs')){const e=w[5]?3:wshOf(w).fw-1;if(w[3]){w[0]=A-(w[0]+e);w[2]=Bz-w[2]}else{w[0]=A-w[0];w[2]=Bz-(w[2]+e)}}
   for(const d of from('doorSpecs')){d.x=A-(d.x+1);d.z=Bz-d.z;d.inward=-d.inward}
   for(const h of from('homes')){rect(h);if(h.door)h.door=[A-(h.door[0]+1),Bz-h.door[1]];h.fz=-(h.fz||1)}
   for(const r of from('paintRooms'))rect(r);
@@ -1850,7 +1850,7 @@ function* restOfRegion2Steps(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS
       if(mgk===1){at(P+30,30,()=>officeTower(lx,lz,P+30,30));CITY=!!t.city;yield;continue}
       at(LS,LS,()=>{if(k==='gas')gasStation(lx,lz,30);else if(k==='park')park(lx,lz,30);else if(k==='mall')mall(lx,lz,30);
       else if(k)commercial(lx,lz,30,k);
-      else if(rng()<(t.n>3?.88:.78)){building(lx,lz,LS);if(!CITY)yard(lx,lz,LS)}
+      else if(rng()<(t.n>3?.88:.78)){const mu=(WORLD.sp|0)>=20?h3(lx,lz*5,77):1,mx=mu<(t.city?.38:t.n>=3?.24:.12)?(h3(lz,lx,78)<.5?'restaurant':'shop'):null;building(lx,lz,LS,mx);if(!CITY&&!mx)yard(lx,lz,LS)}
       else for(let n=0;n<22;n++){const x=lx+RI(0,LS-1),z=lz+RI(0,LS-1);if(rng()<.35)setv(x,G+2,z,chipOf(B.CONC,x,G+2,z));else rubbleAt(x,G+2,z,rng()<.5?B.CONC:B.BRICK)}});
       yield}
     // where a stretch of street was left out (and no office tower stands across it): a strip of grass with a few trees
@@ -1914,7 +1914,7 @@ function milBase(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS,sv=rng;rng=
       if(!ok||hi-lo>18||campSpecs.some(c=>c[0]>x0-10&&c[0]<x1+10&&c[1]>z0-10&&c[1]<z1+10))continue;
       hs.sort((a,b)=>a-b);buildMil(x0,z0,x1,z1,hs[hs.length>>1]);return}}
   finally{rng=sv}}
-function buildMil(x0,z0,x1,z1,gy){const M=6,manned=rng()<.5,xm=(x0+x1)>>1,name=pick(MILN);
+function buildMil(x0,z0,x1,z1,gy){DCTX='mil';DZ0=null;const M=6,manned=rng()<.5,xm=(x0+x1)>>1,name=pick(MILN);
   // the pad: cut into the hill or built up on fill to one level, concrete inside the walls; a graded grass apron runs back to the natural ground; the air is cleared
   for(let x=x0-M;x<=x1+M;x++)for(let z=z0-M;z<=z1+M;z++){const d=Math.max(x0-x,x-x1,z0-z,z-z1,0),h=hm(x,z),t=d?Math.round(gy+(h-gy)*d/(M+1)):gy;
     for(let y=Math.max(1,Math.min(h,t)-3);y<t;y++)setv(x,y,z,y<t-3?B.STONE:B.DIRT);setv(x,t,z,d?B.GRASS:B.CONC);for(let y=t+1;y<=Math.max(h,gy)+28;y++)if(get(x,y,z))setv(x,y,z,0)}
@@ -2406,25 +2406,39 @@ function decorateCaves(Rg){
     if(get(x,y,z)===0&&solid(x,y-1,z)&&get(x,y+1,z)===0&&get(x,y+2,z)===0&&get(x,y+3,z)===0&&get(x+1,y,z)===0&&get(x,y,z+1)===0&&y<hm(x,z)-6){caveSpots.push([(x+.5)*VS,y*VS,(z+.5)*VS]);c++}}
 }
 let WB=.4,WMAT=B.CONC,WTRIM=0; // windows in the building being made: share smashed or boarded, wall material, trim colour
-function windowAt(cells){ // 4 wide x 5 tall frame, 2x3 pane (sill at 0.5 m, glass 1–2.5 m)
+function windowAt(cells,sh){ // 4 wide x 5 tall frame, 2x3 pane (sill at 0.5 m, glass 1–2.5 m); layout 20: sh picks another shape (WSH)
+  let S=WSH[(WORLD.sp|0)>=20&&sh?sh:0];
+  // a bigger frame only where its whole width is plain wall (not round a corner, into a door or another window)
+  if(S.fw>4||S.yo){const ok=(()=>{for(let du=-1;du<=S.fw;du++)for(let dv=0;dv<S.fh;dv++){const q=cells(du,dv+S.yo),v=get(q[0],q[1],q[2]);if(du<0||du===S.fw){if(dv>0&&dv<S.fh-1&&v!==WMAT)return false}else if(v!==WMAT&&v!==B.PLANK)return false}return true})();if(!ok)S=WSH[0]}
+  const si=WSH.indexOf(S),yo=S.yo,c0_=cells;cells=(du,dv)=>c0_(du,dv+yo);
   // the surround is ordinary wall (brick/concrete outside, painted drywall inside); a casing of trim is drawn round the opening on both faces
-  const kind=rng(),c0=cells(0,0),c1=cells(1,0),alX=c1[0]!==c0[0];winSpecs.push([c0[0],c0[1],c0[2],alX?1:0,WTRIM]);
-  for(let du=0;du<4;du++){const[x,y,z]=cells(du,0);for(const sd of[-1,1])for(const fb of[y-1,y-2])winFront.add(rk(alX?x:x+sd,alX?z+sd:z,fb))}
-  for(let dx=0;dx<4;dx++)for(let dy=0;dy<5;dy++){
-    const [x,y,z]=cells(dx,dy),inner=dx>0&&dx<3&&dy>0&&dy<4;
+  const kind=rng(),c0=cells(0,0),c1=cells(1,0),alX=c1[0]!==c0[0];winSpecs.push(si?[c0[0],c0[1],c0[2],alX?1:0,WTRIM,0,si]:[c0[0],c0[1],c0[2],alX?1:0,WTRIM]);
+  for(let du=0;du<S.fw;du++){const[x,y,z]=cells(du,0);for(const sd of[-1,1])for(const fb of[y-1-yo,y-2-yo])winFront.add(rk(alX?x:x+sd,alX?z+sd:z,fb))}
+  const mid=Math.round((S.v0+S.v1)/2);
+  for(let dx=0;dx<S.fw;dx++)for(let dy=0;dy<S.fh;dy++){
+    const [x,y,z]=cells(dx,dy),inner=dx>=S.u0&&dx<=S.u1&&dy>=S.v0&&dy<=S.v1;
     if(!inner)setv(x,y,z,WMAT);
-    else setv(x,y,z,kind<1-WB?B.GLASS:kind<1-WB*.4?0:(dy===2?0:B.PLANK));
+    else setv(x,y,z,kind<1-WB?B.GLASS:kind<1-WB*.4?0:(dy===mid?0:B.PLANK));
   }
 }
+// what the builder at work is making (set at the start of each kind of building), for the doors' styles
+let DCTX='house',DZ0=null; // (DZ0: the z of the building's street face, where its front door is)
+// a door's style by where it is: a building's way in from the street, a back door, or between rooms inside (floor on both sides), and by the
+// kind of building. Picked by the door's position, not the generator's random numbers, so nothing else in the world changes
+const DSTY={houseFront:[0,1,2,3,7,7,10,11,11,8],houseBack:[6,6,10,0,3,8],houseIn:[0,0,3,3,7],
+  shopFront:[9],shopBack:[5],shopIn:[3,0],mil:[5],barn:[4]};
+function doorStyleAt(x,y,z,inward){const fl=v=>v===B.PLANK||v===B.TILEF,inside=fl(get(x,y-1,z+1))&&fl(get(x,y-1,z-1)),front=DZ0!=null&&z===DZ0,
+    biz=DCTX!=='house'&&!(DCTX==='mixed'&&!front),k=DCTX==='mil'?'mil':inside?(biz?'shopIn':'houseIn'):DCTX==='mixed'?(front?'shopFront':'houseBack'):biz?(front||DCTX!=='inst'&&DCTX!=='shop'?'shopFront':'shopBack'):(front?'houseFront':'houseBack');
+  const L=DSTY[k];return L[(h3(x,y*7,z)*L.length)|0]}
 function doorAt(x,y,z,inward,chance=.8){ // 2 wide x 4 tall opening along x; the jambs and head are the surrounding wall, with casing trim on both faces
   const nbm=[get(x-2,y+1,z),get(x+3,y+1,z)].find(v=>v===B.WALL||v===B.CONC||v===B.BRICK)||WMAT;
   for(let dy=0;dy<5;dy++){setv(x-1,y+dy,z,nbm);setv(x+2,y+dy,z,nbm)}
   setv(x,y+4,z,nbm);setv(x+1,y+4,z,nbm);winSpecs.push([x-1,y,z,1,WTRIM,1]);
   // the threshold under the opening is floor, not wall or ground: planks or tile from whichever side has a floor
   for(let dx=0;dx<2;dx++){const fl=[get(x+dx,y-1,z+inward),get(x+dx,y-1,z-inward)].find(v=>v===B.PLANK||v===B.TILEF);if(fl)setv(x+dx,y-1,z,fl)}
-  const real=rng()<chance;
+  const style=doorStyleAt(x,y,z,inward),real=rng()<chance;
   for(let dx=0;dx<2;dx++)for(let dy=0;dy<4;dy++)setv(x+dx,y+dy,z,real?B.DOOR:0);
-  if(real)doorSpecs.push({x,y,z,inward});
+  if(real)doorSpecs.push({x,y,z,inward,style});
 }
 // ---- furniture: footprint w (along wall) x d (depth) x h (collision height) in voxels
 const FD={reeds:[1,1,2],lounger:[2,4,1],spost:[1,1,6],pbench:[4,2,2],swing:[7,3,5],slide:[2,6,4],picnic:[4,4,2],lamppost:[1,1,9],pump:[1,1,4],atable:[3,3,2],lamp:[1,1,3],lswitch:[1,1,3],wire:[1,1,0],gsign:[1,1,12],plane:[40,40,10],couch:[5,2,2],tvstand:[4,1,2],ctable:[3,2,1],armchair:[2,2,2],bookcase:[3,1,4],plant:[1,1,2],rug:[5,4,0],
@@ -2518,13 +2532,13 @@ function stairs(x0,z1,b,k,rail,n=FH){
 // ---- overgrowth: nature taking abandoned houses back - ivy up the walls and in through open windows, weeds across the floors, the odd sapling through the boards
 function overgrow(x0,x1,z0,z1,g,floors,w0,xm){
   const top=g+floors*FH,faces=[[x0,x1,z0,0,Math.PI],[x0,x1,z1,0,0],[z0,z1,x0,1,-Math.PI/2],[z0,z1,x1,1,Math.PI/2]];
-  const onGlass=(side,c,t)=>{for(let i=w0;i<winSpecs.length;i++){const[x,,z,ax]=winSpecs[i];if(ax&&!side&&z===c&&t>=x&&t<=x+3)return true;if(!ax&&side&&x===c&&t>=z&&t<=z+3)return true}return false};
+  const onGlass=(side,c,t)=>{for(let i=w0;i<winSpecs.length;i++){const[x,,z,ax]=winSpecs[i],e=winSpecs[i][5]?3:wshOf(winSpecs[i]).fw-1;if(ax&&!side&&z===c&&t>=x&&t<=x+e)return true;if(!ax&&side&&x===c&&t>=z&&t<=z+e)return true}return false};
   for(const[a0,a1,c,side,yaw]of faces)for(let i=0,n=RI(2,6);i<n;i++){const t=RI(a0+1,a1-1);if(!side&&c===z0&&t>=xm-2&&t<=xm+3)continue;if(onGlass(side,c,t))continue;
     const x=side?c:t,z=side?t:c,out=yaw===Math.PI?-1:yaw===0?1:0,ox=yaw===-Math.PI/2?-1:yaw===Math.PI/2?1:0;
     const wx=(x+.5+ox*.5)*VS+ox*.01,wz=(z+.5+out*.5)*VS+out*.01,h=R(1.2,(top-g)*VS*.9);furnSpecs.push(['vine',wx,(g+1)*VS,wz,yaw,{h,w:R(.5,1.3)}])}
   // ivy in through open windows, trailing down inside
   for(let i=w0;i<winSpecs.length;i++){const[x,y,z,ax]=winSpecs[i];if(winSpecs[i][5])continue;
-    if(rng()<.6){const inz=ax?(z===z0?1:-1):0,inx=ax?0:(x===x0?1:-1);furnSpecs.push(['vine',(x+(ax?2:.5)+inx*.5)*VS+inx*.01,y*VS,(z+(ax?.5:2)+inz*.5)*VS+inz*.01,ax?(inz>0?0:Math.PI):(inx>0?Math.PI/2:-Math.PI/2),{h:R(.3,.46),w:R(.5,.9),hang:1}])}}
+    if(rng()<.6){const inz=ax?(z===z0?1:-1):0,inx=ax?0:(x===x0?1:-1);const hc_=wshOf(winSpecs[i]).fw/2,y_=y+wshOf(winSpecs[i]).v0-1;furnSpecs.push(['vine',(x+(ax?hc_:.5)+inx*.5)*VS+inx*.01,y_*VS,(z+(ax?.5:hc_)+inz*.5)*VS+inz*.01,ax?(inz>0?0:Math.PI):(inx>0?Math.PI/2:-Math.PI/2),{h:R(.3,.46),w:R(.5,.9),hang:1}])}}
   // weeds pushing up through the ground floor, thickest near the walls
   for(let i=0,n=RI(6,16);i<n;i++){const x=RI(x0+1,x1-1),z=RI(z0+1,z1-1);if(get(x,g+1,z)!==0||resv.has(rk(x,z,g)))continue;furnSpecs.push(['weeds',(x+.5)*VS,(g+1)*VS,(z+.5)*VS,rng()*6.28,{n:RI(4,9)}])}
   // a sapling broke through the floor
@@ -2556,21 +2570,27 @@ function houseDetails(lx,lz,S,x0,x1,z0,z1,g,floors,top,mat,xm,xs,zs,w0,rooms){
   for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)if((x===x0||x===x1||z===z0||z===z1)&&rng()<.97)setv(x,top+1,z,mat);
   if(x1+1<=lx+S-1&&rng()<.7){const cz=Math.min(z1-2,Math.max(z0+2,zs));for(let y=g+1;y<=top+3;y++)for(const dz of[0,1])if(get(x1+1,y,cz+dz)===0)setv(x1+1,y,cz+dz,B.BRICK)}
   for(let i=0;i<RI(1,3);i++){const rx=RI(x0+2,x1-3),rz=RI(z0+2,z1-3);if(get(rx,top+1,rz)===0)furnSpecs.push([rng()<.5?'roofac':'roofvent',(rx+.5)*VS,(top+1)*VS,(rz+.5)*VS,RI(0,3)*Math.PI/2])}
-  furnSpecs.push(['porch',(xm+1)*VS,(g+1)*VS,z0*VS,Math.PI]);
-  if(z0-lz>=3){furnSpecs.push(['mailbox',(xm+3.5)*VS,(g+1)*VS,(lz+1)*VS,Math.PI]);
+  if(!MIXED)furnSpecs.push(['porch',(xm+1)*VS,(g+1)*VS,z0*VS,Math.PI]);
+  if(z0-lz>=3&&!MIXED){furnSpecs.push(['mailbox',(xm+3.5)*VS,(g+1)*VS,(lz+1)*VS,Math.PI]);
     if(rng()<.55){const fz=(lz+.5)*VS,L1=(xm-1-lx)*VS,L2=(lx+S-(xm+3))*VS;if(L1>1)furnSpecs.push(['fence',(lx*VS+L1/2),(g+1)*VS,fz,0,{L:+L1.toFixed(2)}]);if(L2>1)furnSpecs.push(['fence',((xm+3)*VS+L2/2),(g+1)*VS,fz,0,{L:+L2.toFixed(2)}])}}
   for(let i=w0;i<winSpecs.length;i++){const[x,y,z,ax,,door]=winSpecs[i];if(door||rng()>.6)continue;
-    if(ax){const into=z===z0?1:-1;furnSpecs.push(['curtain',(x+2)*VS,(y)*VS,(z+(into>0?1:0))*VS+into*.02,into>0?0:Math.PI,{c:pick([0x8a2a2a,0x3a5a7a,0xd8d0b8,0x5a6a3a,0x6a4a6a])}])}
-    else{const into=x===x0?1:-1;furnSpecs.push(['curtain',(x+(into>0?1:0))*VS+into*.02,(y)*VS,(z+2)*VS,into>0?Math.PI/2:-Math.PI/2,{c:pick([0x8a2a2a,0x3a5a7a,0xd8d0b8,0x5a6a3a,0x6a4a6a])}])}}
+    const hc_=wshOf(winSpecs[i]).fw/2;if(winSpecs[i][6]===3||winSpecs[i][6]===4)continue; // (no curtains on small or narrow windows)
+    if(ax){const into=z===z0?1:-1;furnSpecs.push(['curtain',(x+hc_)*VS,(y)*VS,(z+(into>0?1:0))*VS+into*.02,into>0?0:Math.PI,{c:pick([0x8a2a2a,0x3a5a7a,0xd8d0b8,0x5a6a3a,0x6a4a6a])}])}
+    else{const into=x===x0?1:-1;furnSpecs.push(['curtain',(x+(into>0?1:0))*VS+into*.02,(y)*VS,(z+hc_)*VS,into>0?Math.PI/2:-Math.PI/2,{c:pick([0x8a2a2a,0x3a5a7a,0xd8d0b8,0x5a6a3a,0x6a4a6a])}])}}
   for(let k=0;k<floors;k++){const b=g+FH*k;for(const r of Object.values(rooms(b)))if(r.x1-r.x0>2&&r.z1-r.z0>2){const gk=r.x0+','+r.z0+','+b,east=r.x1<xs;
     furnSpecs.push(['clamp',((r.x0+r.x1+1)/2)*VS,(b+FH)*VS,((r.z0+r.z1+1)/2)*VS,0,{g:gk}],['lswitch',east?(r.x1+1)*VS-.02:r.x0*VS+.02,(b+1)*VS,(r.z0+.7)*VS,0,{g:gk,wall:1}])}}}
 let CITY=false;
-function building(lx,lz,S){
+// mixed: 'restaurant' or 'shop' for a shop or restaurant on the ground floor with flats above (layout 20)
+let MIXED=null;
+const MIXK={restaurant:{name:["ROSA'S DINER",'MAIN ST PIZZA','LUCKY DRAGON','BLUE PLATE CAFE','THE GRILL','TACO CORNER',"MEL'S BURGERS",'GOLDEN BAKERY'],bg:['#8a1e1e','#1e4a2a','#2a2a2a','#1e3a6a'],fg:'#f6eed8'},
+  shop:{name:['CORNER BOOKS','PAWN & LOAN','CITY PHARMACY','THRIFT STORE','QUICK MART','RECORD SHOP','PET SUPPLY','DOLLAR STORE','MAIN ST LIQUOR'],bg:['#2a3a6a','#5a2a5a','#1e5a5a','#6a4a1e'],fg:'#fff4dc'}};
+function building(lx,lz,S,mix){
+  MIXED=(WORLD.sp|0)>=20&&mix?mix:null;DCTX=MIXED?'mixed':'house';
   resv=new Set();winFront=new Set();const hurt=rng()<.3;WB=hurt?.5:.08;const w0=winSpecs.length,wild=rng()<(hurt?.55:.18);if(wild)WB=Math.max(WB,.35);
   // city buildings fill their lots; town houses are smaller and set back from the street, leaving room for yards and driveways
-  const fitS=(WORLD.sp|0)>=8&&S<30,w=CITY?RI(22,S):fitS?RI(Math.min(20,S-4),Math.min(25,S-2)):RI(20,25),d=CITY?RI(22,S):fitS?RI(Math.min(19,S-7),Math.min(24,S-6)):RI(19,24), /* (layout 8: a house in a squeezed lot always fits it, set back from the street) */x0=lx+RI(0,S-w),z0=CITY?lz+RI(0,S-d):lz+RI(2,Math.max(2,Math.min(4,S-d-4))),x1=x0+w-1,z1=z0+d-1;
+  const fitS=(WORLD.sp|0)>=8&&S<30,w=CITY?RI(22,S):fitS?RI(Math.min(20,S-4),Math.min(25,S-2)):RI(20,25),d=CITY?RI(22,S):fitS?RI(Math.min(19,S-7),Math.min(24,S-6)):RI(19,24), /* (layout 8: a house in a squeezed lot always fits it, set back from the street) */x0=lx+RI(0,S-w),z0=CITY?lz+RI(0,S-d):lz+RI(2,Math.max(2,Math.min(4,S-d-4))),x1=x0+w-1,z1=z0+d-1;DZ0=z0;
   const rail=['wood','metal','none','wood','metal'][RI(0,4)],trimC=rng()<.6?0:RI(1,2);
-  const floors=CITY?RI(3,6):RI(1,3),g=G+1,mat=rng()<.5?B.CONC:B.BRICK,top=g+floors*FH,BD=7;WMAT=mat;WTRIM=trimC;
+  const floors=MIXED?(CITY?RI(3,5):RI(2,3)):CITY?RI(3,6):RI(1,3),g=G+1,mat=rng()<.5?B.CONC:B.BRICK,top=g+floors*FH,BD=7;WMAT=mat;WTRIM=trimC;
   for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){
     const edge=x===x0||x===x1||z===z0||z===z1;
     for(let y=g+1;y<=top;y++){if(y===top)setv(x,y,z,B.ROOF);else if(edge)setv(x,y,z,mat);else if((y-g)%FH===0)setv(x,y,z,B.PLANK)}
@@ -2587,15 +2607,18 @@ function building(lx,lz,S){
   const xs=x0+RI(Math.min(13,w-9),w-9),zs=z0+RI(12,d-9);
   const rooms=(fb)=>({A:{x0:x0+1,x1:xs-1,z0:z0+1,z1:zs-1},Bk:{x0:xs+1,x1:x1-1,z0:z0+1,z1:zs-1},C:{x0:x0+1,x1:xs-1,z0:zs+1,z1:z1-1},D:{x0:xs+1,x1:x1-1,z0:zs+1,z1:z1-1}});
   const xm=Math.floor((x0+xs)/2)-1;
+  // window shapes (layout 20), one look per face of the building, picked from its position: the front standard, tall, wide or narrow
+  // (flats over a shop: tall), the back standard, wide or tall, the sides standard or the front's, and the bathroom's a small square
+  const L20=(WORLD.sp|0)>=20,hh=(a)=>h3(x0+a,z0*3+a,floors+a),SF=!L20?0:MIXED?1:[0,0,1,1,2,4][(hh(1)*6)|0],SB=!L20?0:[0,0,2,1][(hh(2)*4)|0],SS=!L20?0:hh(3)<.5?0:SF===2?0:SF,FW=WSH[SF].fw;
   for(let k=0;k<floors;k++){
     const b=g+FH*k;
     for(let x=x0+2;x+3<=x1-2;x+=6){
-      if(!(k===0&&x+3>=xm-1&&x<=xm+2))windowAt((dx,dy)=>[x+dx,b+1+dy,z0]);
-      if(!(k===0&&x+3>=x1-6))windowAt((dx,dy)=>[x+dx,b+1+dy,z1]);
+      if(!(k===0&&(MIXED||x+FW-1>=xm-1&&x<=xm+2)))windowAt((dx,dy)=>[x+dx,b+1+dy,z0],x+WSH[SF].fw-1<=x1-2?SF:0);
+      if(!(k===0&&x+3>=x1-6))windowAt((dx,dy)=>[x+dx,b+1+dy,z1],x+WSH[SB].fw-1<=x1-2?SB:0);
     }
-    for(let z=z0+2;z+3<=z1-4;z+=6){windowAt((dz,dy)=>[x0,b+1+dy,z+dz]);windowAt((dz,dy)=>[x1,b+1+dy,z+dz])}
+    for(let z=z0+2;z+3<=z1-4;z+=6){windowAt((dz,dy)=>[x0,b+1+dy,z+dz],SS===2?0:SS);windowAt((dz,dy)=>[x1,b+1+dy,z+dz],L20&&z>zs?3:SS===2?0:SS)}
     // interior walls
-    for(let y=b+1;y<b+FH;y++){for(let z=z0+1;z<z1;z++)setv(xs,y,z,B.WALL);for(let x=x0+1;x<x1;x++)setv(x,y,zs,B.WALL)}
+    for(let y=b+1;y<b+FH;y++){for(let z=z0+1;z<z1;z++)setv(xs,y,z,(MIXED&&k===0&&z<zs)?0:B.WALL);for(let x=x0+1;x<x1;x++)setv(x,y,zs,B.WALL)} // (a shop's floor is open across the front)
     // doorways: A<->B (wide opening), C<->D, A<->C (opening), B<->D (door)
     const o1=RI(z0+3,zs-5);for(let z=o1;z<o1+3;z++)for(let y=b+1;y<=b+4;y++)setv(xs,y,z,0);reserve(xs-2,xs+2,o1,o1+2,b);
     const o2=RI(zs+3,z1-4);for(let z=o2;z<o2+2;z++)for(let y=b+1;y<=b+4;y++)setv(xs,y,z,0);reserve(xs-2,xs+2,o2,o2+1,b);
@@ -2603,14 +2626,33 @@ function building(lx,lz,S){
     const o4=RI(xs+3,x1-4);doorAt(o4,b+1,zs,1,.7);reserve(o4-1,o4+2,zs-2,zs+3,b);
     if(k<floors-1)stairs(x0,z1,b,k,rail); // to the next floor (never out through the roof)
   }
+  if(MIXED){
+    // the storefront: plate glass along the ground floor's street face (a kick plate under it, a transom bar over it, a mullion every 4),
+    // round the door; the name over it; a back door for the people upstairs
+    for(let x=x0+2;x<=x1-2;x++){if(x>=xm-1&&x<=xm+2)continue;const mull=(x-x0)%4===0;
+      for(let y=g+1;y<=g+5;y++)setv(x,y,z0,y===g+1?mat:y===g+5||mull?B.FRAME:winGen(x,y,z0,WB*.6));for(const dz of[1,2])winFront.add(rk(x,z0+dz,g))}
+    const K=MIXK[MIXED];K.used=K.used||new Set();const nm=K.name.filter(n=>!K.used.has(n)),name=nm.length?pick(nm):pick(K.name);K.used.add(name);
+    signSpecs.push({x:((x0+x1+1)/2)*VS,y:(g+FH-.9)*VS,z:z0*VS-.04,w:Math.min(w*VS-1,name.length*.42+1.2),text:name,bg:pick(K.bg),fg:K.fg});
+  }
   doorAt(xm,g+1,z0,1);reserve(xm-1,xm+2,z0+1,z0+3,g);
   if(rng()<.3)carSpots.push({x:(xm+4.5)*VS,z:(z0-1.6)*VS,yaw:Math.PI/2+R(-.2,.2),type:'bike'}); // a bike left by the front step
-  curB={x0,x1,z0,z1,g,floors,door:[xm,z0]};homes.push(curB);
-  if(rng()<.5){doorAt(x1-4,g+1,z1,-1);reserve(x1-5,x1-2,z1-3,z1-1,g)}
+  curB={x0,x1,z0,z1,g,floors,door:[xm,z0]};if(MIXED)curB.mixed=MIXED;homes.push(curB);
+  if(rng()<.5||MIXED){doorAt(x1-4,g+1,z1,-1);reserve(x1-5,x1-2,z1-3,z1-1,g)}
   for(let k=0;k<floors;k++){
     const fb=g+FH*k,R=rooms(fb);
+    if(MIXED&&k===0){const F={x0:x0+1,x1:x1-1,z0:z0+1,z1:zs-1};paintRooms.push({...F,y0:fb+1,y1:fb+FH-1,c:MIXED==='restaurant'?[.95,.9,.78]:[.92,.92,.9],trim:trimC});
+      for(const key of['C','D']){const r=R[key];paintRooms.push({x0:r.x0,x1:r.x1,z0:r.z0,z1:r.z1,y0:fb+1,y1:fb+FH-1,c:[.88,.88,.86],trim:trimC})}
+      floorMat(F,fb,B.TILEF);floorMat(R.D,fb,B.TILEF);
+      if(MIXED==='restaurant'){ // tables down the room, a serving counter along the back, the kitchen behind
+        for(let i=0;i<4;i++)for(let j=0;j<2;j++)fitAt('ktable',F,F.x0+4+i*5,F.z0+4+j*5,fb,0);placeF('counter',F,fb,'S');placeF('counter',F,fb,'S');placeF('plant',F,fb);
+        kitchen(R.D,fb);placeF('fridge',R.D,fb);crateAt(R.D,fb,2,'grocery',true)}
+      else{ // shelves round the walls, a couple of aisles, the till by the door, stock out the back
+        for(let t=0;t<3;t++){placeF('shelf',F,fb,'W');placeF('shelf',F,fb,'E')}for(let i=0;i<2;i++)fitAt('aisle',F,F.x0+8+i*6,F.z0+6,fb,Math.PI/2);placeAt('checkout',xm+5,z0+4,fb,Math.PI/2);
+        for(let t=0;t<3;t++)placeF('shelf',R.D,fb);crateAt(F,fb,2,'grocery');crateAt(R.D,fb,2,'grocery',true)}
+      hall(R.C,fb);for(const r of[F,R.C,R.D])spotsIn(r,fb,false);continue}
     for(const[key,r]of Object.entries(R))paintRooms.push({x0:r.x0,x1:r.x1,z0:r.z0,z1:r.z1,y0:fb+1,y1:fb+FH-1,c:key==='D'&&k<2?[.86,.93,.94]:PAINT[RI(0,PAINT.length-1)],trim:trimC});
-    if(k===0){floorMat(R.Bk,fb,B.TILEF);living(R.A,fb);kitchen(R.Bk,fb);bathroom(R.D,fb);if(floors===1)bedroom(R.C,fb);else hall(R.C,fb)}
+    if(MIXED&&k===1){floorMat(R.Bk,fb,B.TILEF);living(R.A,fb);kitchen(R.Bk,fb);bathroom(R.D,fb);hall(R.C,fb)} // (the first flat over the shop)
+    else if(k===0){floorMat(R.Bk,fb,B.TILEF);living(R.A,fb);kitchen(R.Bk,fb);bathroom(R.D,fb);if(floors===1)bedroom(R.C,fb);else hall(R.C,fb)}
     else{bedroom(R.A,fb);if(rng()<.6)bedroom(R.Bk,fb);else living(R.Bk,fb);hall(R.C,fb);if(k===1)bathroom(R.D,fb);else bedroom(R.D,fb)}
     for(const r of Object.values(R))spotsIn(r,fb,false);
   }
@@ -2648,6 +2690,7 @@ function commercial(lx,lz,S,kind){
   // parapet
   for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++)if(x===x0||x===x1||z===z0||z===z1)setv(x,top+1,z,mat);
   const xm=x0+Math.floor(w/2)-3; // double doors: cells xm,xm+1 and xm+3,xm+4
+  DCTX=kind==='grocery'||kind==='hardware'?'shop':'inst';DZ0=z0;
   curB={x0,x1,z0,z1,g,floors,door:[xm,z0],kind};homes.push(curB);
   K.used=K.used||new Set();const nm=K.name.filter(n=>!K.used.has(n)),name=nm.length?pick(nm):pick(K.name);K.used.add(name);signSpecs.push({x:(xm+2.5)*VS,y:(g+(store?SHt-.4:FH)-.9)*VS,z:z0*VS-.04,w:Math.min(7,name.length*.42+1.2),text:name,bg:K.bg,fg:K.fg,cross:kind==='hospital'});
   if(kind==='grocery'||kind==='hardware'){
@@ -2679,8 +2722,9 @@ function commercial(lx,lz,S,kind){
       const back=((kind==='school'||kind==='college')&&gr?[{x0:x0+1,x1:PB[0]-1},{x0:PB[0]+1,x1:x1-1}]:[{x0:x0+1,x1:PB[0]-1},{x0:PB[0]+1,x1:x0+20},{x0:x0+22,x1:x1-1}]).map(r=>({...r,z0:zB+1,z1:z1-1}));
       const hallR={x0:x0+1,x1:x1-1,z0:zA+1,z1:zB-1};
       // windows: one per room on the facades, one at each end of the corridor
-      for(const r of front){const c=Math.floor((r.x0+r.x1)/2)-1;if(!(gr&&r===front[1]))windowAt((d,dy)=>[c+d,b+1+dy,z0])}
-      for(const r of back){for(let c=r.x0+1;c+3<=r.x1;c+=6)windowAt((d,dy)=>[c+d,b+1+dy,z1])}
+      // (layout 20: wide picture windows where the room is wide enough)
+      for(const r of front){const c=Math.floor((r.x0+r.x1)/2)-1,wd=(WORLD.sp|0)>=20&&r.x1-r.x0>=7;if(!(gr&&r===front[1]))windowAt((d,dy)=>[(wd?c-1:c)+d,b+1+dy,z0],wd?2:0)}
+      for(const r of back){for(let c=r.x0+1;c+3<=r.x1;c+=6)windowAt((d,dy)=>[c+d,b+1+dy,z1],c+5<=r.x1?2:0)}
       for(const xx of[x0,x1]){windowAt((d,dy)=>[xx,b+1+dy,zA+1+d]);windowAt((d,dy)=>[xx,b+1+dy,z0+3+d]);windowAt((d,dy)=>[xx,b+1+dy,z1-6+d])}
       // doors off the corridor, kept clear on both sides
       for(const r of front){if(gr&&r===front[1]){opening(r.x0+2,zA,4,true,b);reserve(r.x0+1,r.x0+6,zA-2,zA+2,b);continue}
@@ -2760,7 +2804,7 @@ function fishTick(p,dt){const F=p.fishing;if(!F)return;if(Math.hypot(p.pos.x-F.x
   if(F.bite>0){F.bite-=dt;if(F.bite<=0){msg(p,'It got away.');F.t=R(5,16)}}
   else if((F.t-=dt)<=0){F.bite=1.7;try{sNoise(.25,700,.18,'lowpass',1,.3)}catch(e){}burst(F.w.clone(),6,1.2,[.7,.8,.9],.6);msg(p,'The bobber dips — reel it in! (Use)')}}
 // ---- office towers on merged city blocks: glass curtain walls between concrete floor bands, a lobby, open-plan floors of desks
-function officeTower(lx,lz,SX,SZ){
+function officeTower(lx,lz,SX,SZ){DCTX='office';DZ0=null;
   resv=new Set();winFront=new Set();const hurt=rng()<.3;WB=hurt?.45:.06;const x0=lx+1,z0=lz+1,x1=lx+SX-2,z1=lz+SZ-2,g=G+1,floors=RI(6,10),top=g+floors*FH;WMAT=B.CONC;WTRIM=0;
   const pil=(x,z)=>(x-x0)%6===0||(z-z0)%6===0;
   for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const edge=x===x0||x===x1||z===z0||z===z1;
@@ -2779,7 +2823,7 @@ function officeTower(lx,lz,SX,SZ){
     crateAt(r,b,k===0?1:RI(0,2),null,rng()<.2);spawnIn(r,b,k===0?3:1)}
   if(hurt)wreck(x0,x1,z0,z1,g,floors,Math.pow(rng(),1.3))}
 // ---- gas stations: a canopy over two pump islands, a little shop with a till, fuel left in the back
-function gasStation(lx,lz,S){
+function gasStation(lx,lz,S){DCTX='gas';DZ0=null;
   resv=new Set();winFront=new Set();const hurt=rng()<.35;WB=hurt?.5:.08;const g=G+1;WMAT=B.BRICK;WTRIM=0;
   for(let x=lx;x<lx+S;x++)for(let z=lz;z<lz+S;z++)setv(x,g,z,B.CONC);
   const cx0=lx+3,cx1=lx+26,cz0=lz+3,cz1=lz+14,cy=g+10,gk='gas'+lx+','+lz;
@@ -2813,7 +2857,7 @@ function park(lx,lz,S){const g=G+1,cx=lx+S/2,cz=lz+S/2;
   furnSpecs.push(['swing',(lx+7)*VS,(g+1)*VS,(lz+S-7)*VS,0],['slide',(lx+S-7)*VS,(g+1)*VS,(lz+7)*VS,Math.PI/2],['picnic',(lx+S-7)*VS,(g+1)*VS,(lz+S-7)*VS,R(-.3,.3)],['picnic',(lx+7)*VS,(g+1)*VS,(lz+7)*VS,R(-.3,.3)]);
   for(const[x,z]of[[cx-2.4,lz+1.5],[cx+2.4,lz+S-1.5],[lx+1.5,cz+2.4],[lx+S-1.5,cz-2.4]])furnSpecs.push(['lamppost',x*VS,(g+1)*VS,z*VS,Math.atan2(cx-x,cz-z)])}
 // ---- malls: a tall hall with a skylight, a row of shop units with glass fronts, a food court and a fountain bench area
-function mall(lx,lz,S){
+function mall(lx,lz,S){DCTX='mall';DZ0=null;
   resv=new Set();winFront=new Set();const hurt=rng()<.3;WB=hurt?.5:.08;const x0=lx+1,z0=lz+1,x1=lx+S-2,z1=lz+S-2,w=x1-x0+1,g=G+1,mat=(WMAT=B.CONC),Ht=10,top=g+Ht,xmid=(x0+x1)/2;WTRIM=0;
   for(let x=x0;x<=x1;x++)for(let z=z0;z<=z1;z++){const edge=x===x0||x===x1||z===z0||z===z1;
     for(let y=g+1;y<=top;y++){if(y===top)setv(x,y,z,!edge&&Math.abs(x+.5-xmid)<3&&z>z0+3&&z<z1-11?B.GLASS:B.ROOF);else if(edge)setv(x,y,z,mat)}
@@ -2840,7 +2884,7 @@ function mall(lx,lz,S){
   crateAt(hall,g,2,'mall');spawnIn(hall,g,4);
   if(hurt)wreck(x0,x1,z0,z1,g,1,rng()*.6,Ht)}
 // ---- airports: runway with markings, taxiway and apron, a glass terminal, a control tower, a hangar and planes (one wrecked on the runway)
-function airport(T){const g=G,X=T.x0,Z=T.z0,rn=mulberry(rhash(X,Z,77)),livery=[0x2a5aa0,0xc0282a,0x2a7a4a,0x6a3a9a,0xd8a020][Math.floor(rn()*5)];
+function airport(T){DCTX='air';DZ0=null;const g=G,X=T.x0,Z=T.z0,rn=mulberry(rhash(X,Z,77)),livery=[0x2a5aa0,0xc0282a,0x2a7a4a,0x6a3a9a,0xd8a020][Math.floor(rn()*5)];
   for(let x=X+18;x<X+182;x+=12)furnSpecs.push(['rwy',(x+.5)*VS,(g+1)*VS,(Z+15)*VS,0,{L:3,w:.25}]);
   for(const x of[X+8,X+191])for(let k=0;k<6;k++)furnSpecs.push(['rwy',(x+.5)*VS,(g+1)*VS,(Z+9.5+k*2.2)*VS,0,{L:4,w:.45}]);
   for(let z=Z+22;z<Z+34;z+=3)furnSpecs.push(['rwy',(X+59)*VS,(g+1)*VS,(z+.5)*VS,Math.PI/2,{L:1,w:.15,c:0xe0c020}]);
@@ -2946,7 +2990,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.27';
+const GAME_VER='v21.28';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
@@ -4816,10 +4860,10 @@ function manCell(x,z){return MANS.has(x*65536+z)}`;
 function mwWinBucket(cx,cz){
   // (bucketed from the windows themselves, a few thousand, not their ~20 cells each: rebuilding from every cell was a 10-25 ms stall
   // the first time a chunk was sent to the worker after a region loaded)
-  if(MW.winG!==globalsGen||!MW.winS){MW.winS=new Map();MW.winG=globalsGen;for(const sp of winSpecs){const x=sp[0],z=sp[2],ax=sp[3],xb=ax?x+3:x,zb=ax?z:z+3;
+  if(MW.winG!==globalsGen||!MW.winS){MW.winS=new Map();MW.winG=globalsGen;for(const sp of winSpecs){const x=sp[0],z=sp[2],ax=sp[3],e=sp[5]?3:wshOf(sp).fw-1,xb=ax?x+e:x,zb=ax?z:z+e;
       for(let a=Math.floor(x/CS);a<=Math.floor(xb/CS);a++)for(let b=Math.floor(z/CS);b<=Math.floor(zb/CS);b++){const k=a+','+b;let L=MW.winS.get(k);if(!L)MW.winS.set(k,L=[]);L.push(sp)}}}
-  const out=[];for(const sp of MW.winS.get(cx+','+cz)||[]){const x=sp[0],y=sp[1],z=sp[2],ax=sp[3];for(let du=0;du<4;du++){const wx=ax?x+du:x,wz=ax?z:z+du;if(Math.floor(wx/CS)!==cx||Math.floor(wz/CS)!==cz)continue;
-      for(let dv=0;dv<5;dv++){const we=winIdx.get(vi(wx,y+dv,wz));if(we)out.push([wx,y+dv,wz,we])}}}return out}
+  const out=[];for(const sp of MW.winS.get(cx+','+cz)||[]){const x=sp[0],y=sp[1],z=sp[2],ax=sp[3],S_=sp[5]?WSH[0]:wshOf(sp);for(let du=0;du<S_.fw;du++){const wx=ax?x+du:x,wz=ax?z:z+du;if(Math.floor(wx/CS)!==cx||Math.floor(wz/CS)!==cz)continue;
+      for(let dv=0;dv<S_.fh;dv++){const we=winIdx.get(vi(wx,y+dv,wz));if(we)out.push([wx,y+dv,wz,we])}}}return out}
 // the workers are full, or a chunk has already been sent this frame (60 a second is twice what driving flat out needs; up to 3 while
 // a chunk within 6 of you is still missing) (each send copies ~280 KB of blocks: ~2 ms)
 function mwBusy(lim){if(MW.sentF!==frameNo){MW.sentF=frameNo;MW.sent=0}return MW.pend.size>=MW.max||running&&!genBusy&&MW.sent>=(lim||1)} // (the per-frame limit only in play: while the world is first being built the frame count stands still, and the limit held loading at 55%)
@@ -4934,6 +4978,15 @@ const WRECT=[[.625,1,1,4,1/8],[3,1,3.375,4,1/8],[.625,4,3.375,4.375,1/8],[.5,.75
 // door casing: opening is u 1-3, v 0-4 (floor to head); side casings stand on 2 px deep plinth blocks that stick out a pixel beyond them, and a head casing
 const DRECT=[[.625,.5,1,4,1/8],[3,.5,3.375,4,1/8],[.625,4,3.375,4.375,1/8],[.5,0,1,.5,2/8],[3,0,3.5,.5,2/8]];
 const DCELL=[];for(let dv=0;dv<5;dv++)for(let du=0;du<4;du++){const L=[];for(const[u0,v0,u1,v1,T]of DRECT){const a=Math.max(u0,du),b=Math.min(u1,du+1),c=Math.max(v0,dv),d=Math.min(v1,dv+1);if(a<b-1e-6&&c<d-1e-6)L.push([a-du,c-dv,b-du,d-dv,T])}DCELL.push(L)}
+// window shapes (layout 20): frame size in blocks (fw wide, fh tall), the opening inside it (u0-u1 across, v0-v1 up, inclusive) and where the
+// frame starts relative to the usual one (yo: a tall window starts a block lower, at the floor line, a small one a block higher). 0 is the
+// original window, unchanged; then tall (2x4), wide picture (4x3), small square (2x2, bathrooms) and narrow (1x3)
+const WSH=[{fw:4,fh:5,u0:1,u1:2,v0:1,v1:3,yo:0},{fw:4,fh:6,u0:1,u1:2,v0:1,v1:4,yo:-1},{fw:6,fh:5,u0:1,u1:4,v0:1,v1:3,yo:0},
+  {fw:4,fh:4,u0:1,u1:2,v0:1,v1:2,yo:1},{fw:3,fh:5,u0:1,u1:1,v0:1,v1:3,yo:0}];
+const wshOf=w=>WSH[w[6]|0]||WSH[0];
+// each shape's casing (the same pieces as WRECT, fitted round its opening) cut into its frame's cells
+const WSC=WSH.map((S,i)=>{const a=S.u0,b=S.u1+1,c=S.v0,d=S.v1+1,RR=i?[[a-.375,c,a,d,1/8],[b,c,b+.375,d,1/8],[a-.375,d,b+.375,d+.375,1/8],[a-.5,c-.25,b+.5,c,2/8],[a-.25,c-.5,b+.25,c-.25,1/8]]:WRECT;
+  const out=[];for(let dv=0;dv<S.fh;dv++)for(let du=0;du<S.fw;du++){const L=[];for(const[u0,v0,u1,v1,T]of RR){const x0_=Math.max(u0,du),x1_=Math.min(u1,du+1),y0_=Math.max(v0,dv),y1_=Math.min(v1,dv+1);if(x0_<x1_-1e-6&&y0_<y1_-1e-6)L.push([x0_-du,y0_-dv,x1_-du,y1_-dv,T])}out.push(L)}return out});
 const WCELL=[];for(let dv=0;dv<5;dv++)for(let du=0;du<4;du++){const L=[];for(const[u0,v0,u1,v1,T]of WRECT){const a=Math.max(u0,du),b=Math.min(u1,du+1),c=Math.max(v0,dv),d=Math.min(v1,dv+1);if(a<b-1e-6&&c<d-1e-6)L.push([a-du,c-dv,b-du,d-dv,T])}WCELL.push(L)}
 const winIdx=new Map(),trimOff=new Set(); // trimOff: trim stripped off by the player ("x,y,z")
 function winTrim(we,x,y,z,x0,z0){const tc=TRIMC[we.tc]||TRIMC[0];
@@ -4943,7 +4996,7 @@ function winTrim(we,x,y,z,x0,z0){const tc=TRIMC[we.tc]||TRIMC[0];
     for(const fi of[fo,2,3,...(we.ax?[0,1]:[4,5])])quad(x,y,z,x0,z0,fi,bx,TILE.trim,tc[0],tc[1],tc[2],fi===2?1.08:fi===3?.7:fi===fo?1:.85)}
   // the reveal: this frame block's faces that look into the opening (the sides, the head's underside, the sill's top) get the trim's
   // sill texture and colour instead of the bare wall, a pixel proud of the wall so they cover it
-  if(we.du!=null){const inner=(u,v)=>u>=1&&u<=2&&(we.door?v>=0&&v<=3:v>=1&&v<=3),Rv=1/16;
+  if(we.du!=null){const o_=we.o,inner=(u,v)=>o_?u>=o_[0]&&u<=o_[1]&&v>=o_[2]&&v<=o_[3]:u>=1&&u<=2&&(we.door?v>=0&&v<=3:v>=1&&v<=3),Rv=1/16;
     for(const[du,dv,fi,bx]of[[1,0,we.ax?0:4,we.ax?[0,0,0,1+Rv,1,1]:[0,0,0,1,1,1+Rv]],[-1,0,we.ax?1:5,we.ax?[-Rv,0,0,1,1,1]:[0,0,-Rv,1,1,1]],[0,1,2,[0,0,0,1,1+Rv,1]],[0,-1,3,[0,-Rv,0,1,1,1]]]){
       if(!inner(we.du+du,we.dv+dv))continue;if(isOpq(get(x+(we.ax?du:0),y+dv,z+(we.ax?0:du))))continue;
       quad(x,y,z,x0,z0,fi,bx,TILE.trim,tc[0],tc[1],tc[2],fi===2?1.08:fi===3?.7:.9);
@@ -6213,7 +6266,8 @@ function vehHit(v,x,z,yaw){const a=vehCircles(v,x,z,yaw);
 // ---------------- doors
 // doors are pixel art at the same density as the blocks (16 px a metre): a 1 x 2 m door is a 16 x 32 texture whose pixels line up with the wall's,
 // and the slab is 2 px thick so its faces sit on the grid too. Six styles: the classic four-panel door (in four paints) plus barn, steel security, French glass, craftsman and rustic strap doors
-const DOOR_STYLES=[['panel',0x6a4a2e],['panel',0x56665a],['panel',0x7a3a2a],['panel',0x4a4a5a],['barn',0x8a2a22],['steel',0x6a7078],['french',0xe8e4da],['craftsman',0x7a5230],['rustic',0x6e5a44]];
+const DOOR_STYLES=[['panel',0x6a4a2e],['panel',0x56665a],['panel',0x7a3a2a],['panel',0x4a4a5a],['barn',0x8a2a22],['steel',0x6a7078],['french',0xe8e4da],['craftsman',0x7a5230],['rustic',0x6e5a44],
+  ['storefront',0x9aa2a8],['dutch',0x3f6a5a],['victorian',0x5a2e3a]]; // (9-11: an aluminium-and-glass shop door, a Dutch door split across the middle, a Victorian door with an oval light)
 function pix2(c){const x=c.getContext('2d'),im=x.getImageData(0,0,c.width,c.height),d=im.data;if(!d||!d.length)return c;const W_=c.width;
   for(let y=0;y+1<c.height;y+=2)for(let xx=0;xx+1<W_;xx+=2){const sI=((y+1)*W_+xx+1)*4;for(const[dx,dy]of[[0,0],[1,0],[0,1]]){const o=((y+dy)*W_+xx+dx)*4;d[o]=d[sI];d[o+1]=d[sI+1];d[o+2]=d[sI+2];d[o+3]=d[sI+3]}}x.putImageData(im,0,0);return c}
 const doorTexCache=new Map();
@@ -6235,6 +6289,18 @@ function doorTexture(style,col){const key=style+col;if(doorTexCache.has(key))ret
     Rc(2,27,12,3,.93);frame(2,27,12,3,true);P(13,16,1,new THREE.Color(0xb0b0b0))}
   else if(style==='craftsman'){wood(0,0,16,32,base,.18);edge();for(const gx of[2,6,10]){glass(gx,2,3,4);frame(gx-1,1,5,6,false)}Rc(1,8,14,1,1.25);Rc(1,9,14,1,.6);
     for(let k=0;k<3;k++){frame(2,11+k*7,12,6,false);wood(3,12+k*7,10,4,base,.1)}P(13,17,1.2,new THREE.Color(0x8a6a3a))}
+  else if(style==='storefront'){ // a slim aluminium frame round one big pane, a kick plate, a push bar across the glass and the opening hours
+    for(let yy=0;yy<32;yy++)for(let xx=0;xx<16;xx++)P(xx,yy,.95+(yy%7===0?.06:0));glass(2,2,12,22);frame(1,1,14,24,false);
+    Rc(1,25,14,6,.78);Rc(1,25,14,1,1.15);for(const xx of[2,13])P(xx,28,1.3);Rc(2,14,12,1,1.4);Rc(2,15,12,1,.7);for(const xx of[3,12])P(xx,13,.8);
+    const wht=new THREE.Color(0xf2f2ee);for(let k=0;k<4;k++)Rc(4,4+k*2,5-(k%2)*2,1,.9,wht);edge()}
+  else if(style==='dutch'){ // two leaves, top and bottom, with a ledge where they meet; the top with a four-pane light
+    wood(0,0,16,32,base,.12);edge();glass(3,3,10,8);for(const xx of[7,8])Rc(xx,3,1,8,1.15);Rc(3,7,10,1,1.15);frame(2,2,12,10,false);
+    Rc(0,15,16,1,.45);Rc(0,16,16,2,1.3);Rc(0,18,16,1,.55);frame(2,20,12,10,true);frame(4,22,8,6,false);
+    const br=new THREE.Color(0xb89040);P(13,13,1.2,br);P(13,23,1.2,br);P(13,24,.8,br)}
+  else if(style==='victorian'){ // an oval light framed in a carved surround over two raised panels, a brass knob and knocker
+    wood(0,0,16,32,base,.1);edge();frame(1,1,14,16,true);for(let yy=0;yy<12;yy++)for(let xx=0;xx<10;xx++){const ex=(xx-4.5)/5,ey=(yy-5.5)/6;if(ex*ex+ey*ey<=1)P(3+xx,3+yy,((xx+yy)%4===0?1.8:1)*(.85+yy/30),new THREE.Color(0x2c4658));
+      else if(ex*ex+ey*ey<=1.35)P(3+xx,3+yy,1.3)}
+    for(const px of[2,9]){frame(px,19,5,11,true);frame(px+1,20,3,9,false)}Rc(1,17,14,1,1.25);const br=new THREE.Color(0xc8a040);P(13,18,1.4,br);P(13,19,.9,br);Rc(7,16,2,1,1.2,br)}
   else{for(let b=0;b<5;b++){const w=b===4?4:3;wood(b*3,0,w,32,base,.3);Rc(b*3,0,1,32,.45);for(let k=0;k<3;k++)P(b*3+1+((R_()*(w-1))|0),(R_()*30)|0,.6)}
     const iron=new THREE.Color(0x26241f);for(const yy of[4,26]){Rc(0,yy,11,2,1,iron);Rc(0,yy,11,1,1.6,iron);for(let k=1;k<11;k+=3)P(k,yy+1,2.2,iron)}
     for(const[dx,dy]of[[0,-1],[1,0],[0,1],[-1,0]])P(12+dx,18+dy,1.8,iron)}
@@ -11988,8 +12054,11 @@ let globalsGen=0,frameNo=0;
 function rebuildGlobals(){globalsGen++;for(const k of SPEC_KEYS)SCRATCH[k].length=0;
   for(const R of regions.values())if(R.live)for(const k of SPEC_KEYS)for(const e of R.spec[k])SCRATCH[k].push(e);
   roomIdx.clear();winIdx.clear();trimOff.clear();for(const R of regions.values())if(R.live&&R.to)for(const k of R.to)trimOff.add(k);
-  for(const[x,y,z,ax,tc,door]of winSpecs)for(let du=0;du<4;du++)for(let dv=0;dv<5;dv++){if(du>0&&du<3&&(door?dv<4:dv>0&&dv<4))continue;const L=(door?DCELL:WCELL)[dv*4+du];if(!L.length)continue;
-    winIdx.set(vi(ax?x+du:x,y+dv,ax?z:z+du),{L,ax,tc,du,dv,door:door?1:0})}}
+  for(const w of winSpecs){const[x,y,z,ax,tc,door]=w;if(door){for(let du=0;du<4;du++)for(let dv=0;dv<5;dv++){if(du>0&&du<3&&dv<4)continue;const L=DCELL[dv*4+du];if(!L.length)continue;
+      winIdx.set(vi(ax?x+du:x,y+dv,ax?z:z+du),{L,ax,tc,du,dv,door:1})}continue}
+    const S=wshOf(w),C=WSC[w[6]|0]||WSC[0],o=[S.u0,S.u1,S.v0,S.v1];
+    for(let du=0;du<S.fw;du++)for(let dv=0;dv<S.fh;dv++){if(du>=S.u0&&du<=S.u1&&dv>=S.v0&&dv<=S.v1)continue;const L=C[dv*S.fw+du];if(!L.length)continue;
+      winIdx.set(vi(ax?x+du:x,y+dv,ax?z:z+du),{L,ax,tc,du,dv,door:0,o})}}}
 let winQ=[],winTarget=null,winNew=[];
 function winStep(){const op=winQ.shift();if(op[0]==='u')unloadRegion(op[1]);
   // a region is generated inside the window it will live in: block writes outside the current window are dropped, so point the window there while it loads
@@ -12224,7 +12293,7 @@ function withSeed(ns,then){if(genBusy){LS.wait=()=>withSeed(ns,then);return}cons
   genShow(0);setTimeout(()=>genRun(genAll(false,ns),()=>{setMsg('');cacheStats();btns.forEach(b=>b.disabled=false);then()}),40)}
 function readSeed(){const v=$('#seedIn').value.trim();if(!v)return seed;if(/^-?\d+$/.test(v))return +v|0;let h=2166136261;for(const c of v)h=Math.imul(h^c.charCodeAt(0),16777619);return h|0}
 let startRace=false,startNpcv=false;
-function play(n){try{if(!nwGave&&!loadingSave&&WORLD.slot){slotNameSet(WORLD.slot,randWorldName());renderSlots()}}catch(e){}nwGave=false;try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=19;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
+function play(n){try{if(!nwGave&&!loadingSave&&WORLD.slot){slotNameSet(WORLD.slot,randWorldName());renderSlots()}}catch(e){}nwGave=false;try{document.body.classList.remove('npcv');if(NPCV.n&&NPCV.n.head)NPCV.n.head.visible=true;NPCV.n=null;if(NPCV.rl)NPCV.rl.visible=NPCV.rm.visible=NPCV.rd.visible=false}catch(e){}WORLD.sp=20;WORLD.npcv=!!startNpcv&&!startRace;startNpcv=false;WORLD.race=!!startRace;WORLD.range=startRace?0:(startRange|0);startRange=0;lsShow(startRace?'Loading the racing highway':startCreative?'Loading creative world':n>1?'Loading 2-player world':'Loading world');setTimeout(()=>play2(n),30)}
 function play2(n){const ns=readSeed();try{localStorage.setItem('deadground-seed',String(ns))}catch(e){}withSeed(ns,()=>{loadingSave=false;startGame(n);try{slotTimeApply(WORLD.slot)}catch(e){}})}
 function loadState(st){WORLD.sp=st.sp|0;WORLD.npcv=!!st.npcv;WORLD.race=!!st.race;WORLD.range=st.range|0;withSeed(st.seed,()=>{lsSet(2,0,'Loading your save into the world…');loadingSave=true;startGame(st._pl||Math.max(1,st.p.length));applyState(st);
   // a second player the save doesn't have starts right beside the first
