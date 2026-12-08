@@ -1600,7 +1600,7 @@ function raceCells(X0,Z0,X1,Z1,cells,dash,edge,rail){const T=raceTrack(),hw=RACE
     const j=(i+1)%T.N,a=Math.atan2(T.pts[j][0]-x,T.pts[j][1]-z),fy=T.sm[i],fl=Math.floor(fy),q=Math.round((fy-fl)*4),yy=fl+q/4;
     if(i%9===0)for(const off of[-RACE_LW,0,RACE_LW]){const px=x+Math.cos(a)*off,pz=z-Math.sin(a)*off;if(px>=X0&&px<X1&&pz>=Z0&&pz<Z1)dash.push([px,pz,yy,a])}
     if(i%3===0)for(const sd of[-1,1]){const px=x+Math.cos(a)*(RACE_LW*2+.3)*sd,pz=z-Math.sin(a)*(RACE_LW*2+.3)*sd;if(px>=X0+1&&px<X1-1&&pz>=Z0+1&&pz<Z1-1)edge.push([px,pz,yy,a])}
-    if(rail&&i%3===0)for(const sd of[-1,1]){const px=x+Math.cos(a)*(RACE_HW+.9)*sd,pz=z-Math.sin(a)*(RACE_HW+.9)*sd;if(px>=X0+1&&px<X1-1&&pz>=Z0+1&&pz<Z1-1)rail.push([px,pz,yy,a,null,false])}}}
+    if(rail&&i%3===0)for(const sd of[-1,1]){const px=x+Math.cos(a)*(RACE_HW+.9)*sd,pz=z-Math.sin(a)*(RACE_HW+.9)*sd;if(px>=X0+1&&px<X1-1&&pz>=Z0+1&&pz<Z1-1)rail.push([px,pz,yy,a,null,false,sd,i,0])}}}
 // lift a road's heights so it crosses water at least 2 blocks above it (rivers and ponds alike), ramping up and down either side
 function liftOverWater(pts,sm,closed,gentle){const N=pts.length,req=new Float32Array(N);let any=false;for(let i=0;i<N;i++){const n=natH(Math.round(pts[i][0]),Math.round(pts[i][1]));if(n.wl){req[i]=n.wl+2;any=true}}if(!any)return;
   // (gentle (layout 16): the approach to a bridge over water climbs about 1 in 12, not 1 in 2, as far back as it takes)
@@ -1731,7 +1731,9 @@ function regionRoads(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS,cells=n
         else if(!o||dd-hw<o.d-o.hw){if(o&&o.under&&o.rid===ck&&me.br)me.under=o.under;cells.set(c,me)}}
       if(i%9===0&&x>=X0&&x<X1&&z>=Z0&&z<Z1){const j=Math.min(N-1,i+1);{const fy=sm[i],fl=Math.floor(fy),q=Math.round((fy-fl)*4);dash.push([x,z,fl+q/4+(q===4?0:0),Math.atan2(pts[j][0]-x,pts[j][1]-z),ck])}}
       if(i%3===0&&x>=X0+1&&x<X1-1&&z>=Z0+1&&z<Z1-1){const j=Math.min(N-1,i+1),a=Math.atan2(pts[j][0]-x,pts[j][1]-z),fy=sm[i],fl=Math.floor(fy),q=Math.round((fy-fl)*4),off=hw-.8;for(const sd of[-1,1])edge.push([x+Math.cos(a)*off*sd,z-Math.sin(a)*off*sd,fl+q/4,a,ck]);
-        {let hh=11;for(const ch of ck)hh=Math.imul(hh^ch.charCodeAt(0),16777619);const safe=((hh>>>0)%4)===0&&!br[i];for(const sd of[-1,1])rail.push([x+Math.cos(a)*(hw+.9)*sd,z-Math.sin(a)*(hw+.9)*sd,fl+q/4,a,ck,safe])}}}}
+        {let hh=11;for(const ch of ck)hh=Math.imul(hh^ch.charCodeAt(0),16777619);const safe=((hh>>>0)%4)===0&&!br[i];for(const sd of[-1,1])rail.push([x+Math.cos(a)*(hw+.9)*sd,z-Math.sin(a)*(hw+.9)*sd,fl+q/4,a,ck,safe,sd,i,0])}}
+      // (rail points a little way past the area's edge, marked out: where a run here carries on into the next area, its last section reaches them)
+      else if(i%3===0&&x>=X0-6&&x<X1+6&&z>=Z0-6&&z<Z1+6){const j=Math.min(N-1,i+1),a=Math.atan2(pts[j][0]-x,pts[j][1]-z),fy=sm[i],fl=Math.floor(fy),q=Math.round((fy-fl)*4);for(const sd of[-1,1])rail.push([x+Math.cos(a)*(hw+.9)*sd,z-Math.sin(a)*(hw+.9)*sd,fl+q/4,a,ck,false,sd,i,1])}}}
   // at an intersection, a road's lines stop where they run into the other road (lines under a bridge stay)
   {const keep=e=>{if(!e[4])return true;const c=(Math.round(e[1])-Z0)*RS+(Math.round(e[0])-X0),o=cells.get(c);return!o||o.rid===e[4]||!o.core||o.under||o.br};
     for(const L of[dash,edge]){let w=0;for(const e of L)if(keep(e))L[w++]=e;L.length=w}
@@ -1860,8 +1862,8 @@ function* restOfRegion2Steps(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS
   for(const T of mine)townSigns(T,Rg,X0,Z0);waterDecor(Rg,X0,Z0);yield;
   if(Rg._edge)for(const[x,z,ry,a]of Rg._edge)if(!inTown(x|0,z|0))furnSpecs.push(['redge',x*VS,(ry+1)*VS,z*VS,a]);
   // guardrails: where the ground beside the road falls away a metre or more (a ditch, an embankment, a drop), and all along some roads
-  if(Rg._rail)for(const[x,z,ry,a,,safe]of Rg._rail){const ix=x|0,iz=z|0;if(inTown(ix,iz)||Rg._wl&&Rg._wl[(iz-Z0)*RS+(ix-X0)])continue;let gy=Math.floor(ry)+3;while(gy>2&&!solid(ix,gy,iz))gy--;const drop=ry-gy;
-    if(drop>=2||safe&&drop>-1)furnSpecs.push(['grail',x*VS,(ry+1)*VS,z*VS,a,{d:Math.max(0,drop)*VS}])}
+  if(Rg._rail)for(const e of Rg._rail){const[x,z,ry,a,,safe]=e;e.ok=0;e.bad=0;if(e[8])continue;const ix=x|0,iz=z|0;if(inTown(ix,iz)||Rg._wl&&Rg._wl[(iz-Z0)*RS+(ix-X0)]){e.bad=1;continue}let gy=Math.floor(ry)+3;while(gy>2&&!solid(ix,gy,iz))gy--;const drop=ry-gy;e.d=Math.max(0,drop);
+    if(drop>=2||safe&&drop>-1){e.ok=1;furnSpecs.push(['grail',x*VS,(ry+1)*VS,z*VS,a,{d:Math.max(0,drop)*VS,off:1}])}} // (the rails themselves: railRuns, at the end)
   yield;
   for(let i=0;i<Math.round(1400*AREA);i++){const x=RI(X0+6,X1-7),z=RI(Z0+6,Z1-7);if(inTown(x,z))continue;const c=(z-Z0)*RS+(x-X0);if(Rg._road&&(Rg._road.has(c)||Rg._trail.has(c)||Rg._wl[c]))continue;tree(x,z)}
   yield;
@@ -1894,6 +1896,7 @@ function* restOfRegion2Steps(Rg){const X0=Rg.rx*RS,Z0=Rg.rz*RS,X1=X0+RS,Z1=Z0+RS
   yield;for(const T of mine)roadDecor(T); // last, so older saves' broken-decor indices still line up
   if((WORLD.sp|0)>=10){for(const T of mine)if(!T.air&&T.gx)yield* townLift(T)}else if((WORLD.sp|0)>=9)for(const T of mine)if(!T.air&&T.gx)yield* townHills(T);
   milBase(Rg); // after everything, on its own random stream, so it never shifts what older saves remember
+  railRuns(Rg); // (guardrails as joined-up runs, appended last for the same reason)
   for(const T of mine)townPaint(T); // (the street paint of towns with moved crossings, appended last for the same reason)
   if((WORLD.sp|0)>=14)for(const T of mine)curbCuts(T);
   if((WORLD.sp|0)>=15)for(const T of mine)gasDrives(T);
@@ -1999,6 +2002,32 @@ function roadDecor(T){if(T.air)return;const y=(G+1)*VS,ys=(G+2)*VS,n=Math.round(
     for(const[sx,sz,yaw]of appr){const vx=sx<0?ix-2:ix+13,vz=sz<0?iz-2:iz+13;if(vx<T.x0||vz<T.z0||vx>T.x1||vz>T.z1)continue;
       const along=Math.abs(Math.sin(yaw))<.5;
       add([kind,(vx+.5)*VS,ys,(vz+.5)*VS,yaw,{lit:along?lit:2-lit,names:first?[nmX[i],nmZ[j]]:null}]);first=false}}}
+// ---- guardrails as runs: the rail points along each side of each road (every 3 steps of the road's line), in order; a point wants a rail
+// where the ground beside the road drops a metre or more, or all along some roads. Short gaps (up to 4 points) between wanted stretches
+// are filled, and any stretch shorter than 6 points is lengthened both ways (where there's road side to stand on), so there are no lone
+// pieces. Each section runs from one point to the next exactly, turned to the true angle (not snapped square like other furniture) and
+// tilted with the road, so the rail is one unbroken beam round bends and over hills; a post at every point, down to the ground
+function railRuns(Rg){const R=Rg._rail;if(!R||!R.length)return;const G_=new Map();
+  for(const e of R){const k=e[4]+'|'+e[6];let L=G_.get(k);if(!L)G_.set(k,L=[]);L.push(e)}
+  for(const L of G_.values()){L.sort((a,b)=>a[7]-b[7]);
+    // split where points are missing (an intersection, a gap in the road) or jump
+    const runs=[];let cur=[];for(const e of L){const p=cur[cur.length-1];if(p&&(e[7]-p[7]>3||Math.hypot(e[0]-p[0],e[1]-p[1])>3.5)){runs.push(cur);cur=[]}cur.push(e)}if(cur.length)runs.push(cur);
+    for(const r of runs){const n=r.length,w=new Uint8Array(n);for(let k=0;k<n;k++)w[k]=r[k].ok?1:0;
+      for(let k=0;k<n;k++)if(!w[k]){let a=k-1,b=k;while(b<n&&!w[b])b++;if(a>=0&&b<n&&b-k<=4)for(let q=k;q<b;q++)if(!r[q].bad)w[q]=1;k=b}
+      for(let k=0;k<n;k++)if(w[k]){let b=k;while(b<n&&w[b])b++;let need=6-(b-k);for(let s=1;need>0&&(k-s>=0||b-1+s<n);s++){if(k-s>=0&&!r[k-s].bad&&!r[k-s][8]&&!w[k-s]){w[k-s]=2;need--}if(need>0&&b-1+s<n&&!r[b-1+s].bad&&!r[b-1+s][8]&&!w[b-1+s]){w[b-1+s]=2;need--}}k=b}
+      // the sections: from each wanted point in this area to the next point (the next one may lie just past the area's edge)
+      for(let k=0;k+1<n;k++){const A=r[k],Bp=r[k+1];if(!w[k]||A[8])continue;if(!w[k+1]&&!Bp[8])continue;
+        const ya=(A[2]+1)*VS,yb=(Bp[2]+1)*VS;furnSpecs.push(['grail',A[0]*VS,ya,A[1]*VS,0,{seg:[(Bp[0]-A[0])*VS,yb-ya,(Bp[1]-A[1])*VS],d:(A.d||0)*VS,end:!w[k+1]||Bp[8]?0:(k+2>=n||!w[k+2])?1:0,d1:(Bp.d||0)*VS,start:k===0||!w[k-1]?1:0,n:[Math.cos(A[3])*A[6],-Math.sin(A[3])*A[6]]}])}}}}
+// one section of a run (F: the furniture box builder; boxes long along their own x, turned by ry and tilted by rz): the W-beam (face and
+// its two ridges) from this point to the next, a post at this point (and at the run's last point), a flared end where a run stops
+function railSeg(F,o){const[dx,dy,dz]=o.seg,L=Math.hypot(dx,dz);if(L<.01)return;const ry=Math.atan2(-dz,dx),rz=Math.atan2(dy,L),len=Math.hypot(L,dy)+.02,mx=dx/2,mz=dz/2,my=dy/2,st=0xb8bcb8,rd=0xa4a8a4,dk=0x6a6e70;
+  F(len,.3,.05,st,mx,my+.6,mz,ry,rz);F(len,.05,.12,rd,mx,my+.77,mz,ry,rz);F(len,.05,.12,rd,mx,my+.43,mz,ry,rz);
+  const post=(x,y,z,d)=>{F(.12,.82+d,.12,dk,x,y+(.82-d)/2-.02,z,ry);F(.1,.1,.08,dk,x,y+.6,z,ry)};post(0,0,0,o.d||0);
+  if(o.end)post(dx,dy,dz,o.d1||0);
+  // flared ends (bent back away from the road) where a run starts or stops
+  const ux=dx/L,uz=dz/L,nx=o.n?o.n[0]:0,nz=o.n?o.n[1]:0,flare=(px,py,pz,sg)=>{const qx=px+sg*ux*.34+nx*.16,qz=pz+sg*uz*.34+nz*.16,fx=qx-px,fz=qz-pz;
+    F(Math.hypot(fx,fz)+.02,.3,.05,st,(px+qx)/2,py+.6,(pz+qz)/2,Math.atan2(-fz,fx))};
+  if(o.start)flare(0,0,0,-1);if(o.end)flare(dx,dy,dz,1)}
 // ---- street paint for towns whose crossings move (layout 4 on: leaning, bending and cut streets, 3- and 5-corner blocks, the parts of
 // a big city). Worked out from the streets' own centre lines rather than from the grid: two streets that just carry on through a point
 // (nothing else meets there, and they turn less than 40 degrees) are joined into one line, so the paint runs on through it; anywhere a
@@ -2900,7 +2929,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.24';
+const GAME_VER='v21.25';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
@@ -5379,7 +5408,7 @@ function buildFurn(sp){
   case'lily':{F(.34,.012,.3,pick([0x3a7a2a,0x4a8a32,0x2e6a24]),0,0,0);F(.08,.013,.15,0x2a4a1a,.1,.001,0);if(rng()<.3){F(.08,.05,.08,pick([0xf0b0c8,0xf8f0e8]),-.04,.03,.02);F(.03,.03,.03,0xf0d040,-.04,.06,.02)}break}
   case'lounger':{const c=pick([0xe8e8e0,0x3a7aa8,0xd8a030]);F(.6,.06,1.8,c,0,.32,0);F(.6,.5,.06,c,0,.55,-.92,0);for(const sx of[-1,1])for(const sz of[-1,1])F(.04,.3,.04,0xb8bcc0,sx*.26,.15,sz*.8);break}
   case'rdash':{paintLine(sp,F,1.5,.12,0xd8b030);break}
-  case'grail':{const d=(sp[5]||{}).d||0,st=0xb8bcb8,dk=0x6a6e70;F(.05,.3,1.54,st,0,.6,0);F(.12,.05,1.54,0xa4a8a4,0,.77,0);F(.12,.05,1.54,0xa4a8a4,0,.43,0);F(.12,.82+d,.12,dk,.06,(.82-d)/2-.02,-.7);F(.08,.1,.1,dk,.03,.6,-.7);break}
+  case'grail':{if(sp[5]&&sp[5].seg){railSeg(F,sp[5]);break}if(sp[5]&&sp[5].off)break;const d=(sp[5]||{}).d||0,st=0xb8bcb8,dk=0x6a6e70;F(.05,.3,1.54,st,0,.6,0);F(.12,.05,1.54,0xa4a8a4,0,.77,0);F(.12,.05,1.54,0xa4a8a4,0,.43,0);F(.12,.82+d,.12,dk,.06,(.82-d)/2-.02,-.7);F(.08,.1,.1,dk,.03,.6,-.7);break}
   case'roofac':{F(.9,.6,.7,0x9a9c9a,0,.3,0);for(let i=0;i<5;i++)F(.86,.02,.02,0x5a5c5a,0,.1+i*.1,.36);F(.5,.04,.5,0x3a3c3a,0,.62,0);F(.08,.3,.08,0x6a6c6a,.4,.15,-.4);break}
   case'roofvent':{F(.12,.55,.12,0x6a6c70,0,.27,0);F(.22,.06,.22,0x4a4c50,0,.58,0);if(rng()<.6)F(.1,.35,.1,0x6a6c70,.4,.17,.2);break}
   case'porch':{// every edge sits on the 1/32 m texture-pixel grid of the blocks underneath: slab 4 blocks x 2, posts 4 px square, canopy 3 px thick
