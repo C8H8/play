@@ -1,0 +1,30 @@
+{
+ "name": "C8H8",
+ "short_name": "C8H8",
+ "id": "../",
+ "start_url": "../",
+ "scope": "../",
+ "display": "browser",
+ "background_color": "#121a26",
+ "theme_color": "#121a26",
+ "icons": [
+  {
+   "src": "winter-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "winter-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "winter-mask-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}

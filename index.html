@@ -3,6 +3,20 @@
 <title>C8H8</title>
 <!-- home-screen icon (the logo's cube) and install details: iPhone/iPad use the apple-touch-icon, Android and desktop installs the manifest -->
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="apple-mobile-web-app-title" content="C8H8"><meta name="application-name" content="C8H8"><meta name="theme-color" content="#1a120d">
+<script>
+// the home-screen icon follows the season and the holidays (drawn by tools/make-icons.py into icons/): a holiday's icon on and around its
+// day, otherwise the season's, by the game's own seasons (March-May spring, June-August summer, September-November fall, December-February
+// winter). Set before the page is added to a home screen, so the icon it gets is today's
+(function(){try{const d=new Date(),y=d.getFullYear(),m=d.getMonth()+1,day=d.getDate(),t=Date.UTC(y,m-1,day),on=(mm,dd)=>Date.UTC(y,mm-1,dd);
+  // Easter Sunday (the Gregorian computus) and US Thanksgiving (the fourth Thursday of November)
+  const a=y%19,b=Math.floor(y/100),c=y%100,dd=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-dd-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,mm=Math.floor((a+11*h+22*l)/451),
+    em=Math.floor((h+l-7*mm+114)/31),ed=((h+l-7*mm+114)%31)+1,easter=on(em,ed),n1=new Date(y,10,1).getDay(),tg=on(11,1+((4-n1+7)%7)+21),D=864e5;
+  const th=(m===12&&day===31)||(m===1&&day<=2)?'newyear':m===2&&day>=7&&day<=14?'valentines':m===3&&day>=14&&day<=17?'stpatricks':t>=easter-7*D&&t<=easter+D?'easter':
+    m===7&&day<=5?'july4':m===10&&day>=15?'halloween':t>=tg-4*D&&t<=tg+D?'thanksgiving':m===12&&day<=26?'christmas':
+    m>=3&&m<=5?'spring':m>=6&&m<=8?'summer':m>=9&&m<=11?'fall':'winter';
+  const ai=document.querySelector('link[rel="apple-touch-icon"]'),mf=document.querySelector('link[rel="manifest"]');
+  if(ai)ai.href='icons/'+th+'-180.png';if(mf)mf.href='icons/'+th+'.webmanifest';document.documentElement.dataset.iconTheme=th}catch(e){}})();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=Silkscreen:wght@400;700&family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -2886,7 +2900,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.23';
+const GAME_VER='v21.24';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}

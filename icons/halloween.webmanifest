@@ -1,0 +1,30 @@
+{
+ "name": "C8H8",
+ "short_name": "C8H8",
+ "id": "../",
+ "start_url": "../",
+ "scope": "../",
+ "display": "browser",
+ "background_color": "#170b22",
+ "theme_color": "#170b22",
+ "icons": [
+  {
+   "src": "halloween-192.png",
+   "sizes": "192x192",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "halloween-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "any"
+  },
+  {
+   "src": "halloween-mask-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ]
+}
