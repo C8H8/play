@@ -2632,7 +2632,7 @@ function building(lx,lz,S,mix){
     for(let x=x0+2;x<=x1-2;x++){if(x>=xm-1&&x<=xm+2)continue;const mull=(x-x0)%4===0;
       for(let y=g+1;y<=g+5;y++)setv(x,y,z0,y===g+1?mat:y===g+5||mull?B.FRAME:winGen(x,y,z0,WB*.6));for(const dz of[1,2])winFront.add(rk(x,z0+dz,g))}
     const K=MIXK[MIXED];K.used=K.used||new Set();const nm=K.name.filter(n=>!K.used.has(n)),name=nm.length?pick(nm):pick(K.name);K.used.add(name);
-    signSpecs.push({x:((x0+x1+1)/2)*VS,y:(g+FH-.9)*VS,z:z0*VS-.04,w:Math.min(w*VS-1,name.length*.42+1.2),text:name,bg:pick(K.bg),fg:K.fg});
+    signSpecs.push({x:((x0+x1+1)/2)*VS,y:(g+6)*VS/* (signs are 1.75 blocks tall: centred 6 up they sit in the wall between the ground floor's door and windows (up to 5) and the next floor's (from 7); they were at 5.1, over the tops of the door and windows) */,z:z0*VS-.04,w:Math.min(w*VS-1,name.length*.42+1.2),text:name,bg:pick(K.bg),fg:K.fg});
   }
   doorAt(xm,g+1,z0,1);reserve(xm-1,xm+2,z0+1,z0+3,g);
   if(rng()<.3)carSpots.push({x:(xm+4.5)*VS,z:(z0-1.6)*VS,yaw:Math.PI/2+R(-.2,.2),type:'bike'}); // a bike left by the front step
@@ -2692,7 +2692,7 @@ function commercial(lx,lz,S,kind){
   const xm=x0+Math.floor(w/2)-3; // double doors: cells xm,xm+1 and xm+3,xm+4
   DCTX=kind==='grocery'||kind==='hardware'?'shop':'inst';DZ0=z0;
   curB={x0,x1,z0,z1,g,floors,door:[xm,z0],kind};homes.push(curB);
-  K.used=K.used||new Set();const nm=K.name.filter(n=>!K.used.has(n)),name=nm.length?pick(nm):pick(K.name);K.used.add(name);signSpecs.push({x:(xm+2.5)*VS,y:(g+(store?SHt-.4:FH)-.9)*VS,z:z0*VS-.04,w:Math.min(7,name.length*.42+1.2),text:name,bg:K.bg,fg:K.fg,cross:kind==='hospital'});
+  K.used=K.used||new Set();const nm=K.name.filter(n=>!K.used.has(n)),name=nm.length?pick(nm):pick(K.name);K.used.add(name);signSpecs.push({x:(xm+2.5)*VS,y:(g+(store?SHt-1:6))*VS/* (signs are 1.75 blocks tall: centred 6 up they sit in the wall between the ground floor's door and windows (up to 5) and the next floor's (from 7); they were at 5.1, over the tops of the door and windows) */,z:z0*VS-.04,w:Math.min(7,name.length*.42+1.2),text:name,bg:K.bg,fg:K.fg,cross:kind==='hospital'});
   if(kind==='grocery'||kind==='hardware'){
     // storefront: a run of plate glass along the front, double doors in the middle
     for(let x=x0+2;x<=x1-2;x++){if(x>=xm-1&&x<=xm+5)continue;const mull=(x-x0)%4===2;
@@ -2812,7 +2812,7 @@ function officeTower(lx,lz,SX,SZ){DCTX='office';DZ0=null;
     if(!edge)setv(x,g,z,B.TILEF);if(edge)setv(x,top+1,z,B.CONC)}
   const xm=Math.floor((x0+x1)/2)-2;for(let x=xm-1;x<=xm+4;x++)for(let y=g+1;y<=g+4;y++)setv(x,y,z0,B.FRAME);doorAt(xm,g+1,z0,1,.9);doorAt(xm+2,g+1,z0,1,.9);reserve(xm-2,xm+5,z0+1,z0+6,g);
   curB={x0,x1,z0,z1,g,floors,door:[xm,z0],kind:'office'};homes.push(curB);
-  const nm=pick(['MERIDIAN TOWER','HARBOR PLAZA','ONE CENTRAL','UNION BUILDING','FIRST NATIONAL','SUMMIT CENTER']);signSpecs.push({x:(xm+2)*VS,y:(g+5.2)*VS,z:z0*VS-.04,w:Math.min(6,nm.length*.4+1),text:nm,bg:'#1a1a1e',fg:'#d8dce0'});
+  const nm=pick(['MERIDIAN TOWER','HARBOR PLAZA','ONE CENTRAL','UNION BUILDING','FIRST NATIONAL','SUMMIT CENTER']);signSpecs.push({x:(xm+2)*VS,y:(g+6)*VS,z:z0*VS-.04,w:Math.min(6,nm.length*.4+1),text:nm,bg:'#1a1a1e',fg:'#d8dce0'});
   for(let k=0;k<floors;k++){const b=g+FH*k,r={x0:x0+1,x1:x1-1,z0:z0+1,z1:z1-1},gk='ofc'+lx+','+lz+','+k;
     if(k<floors-1)stairs(x0,z1,b,k,'metal');reserve(x0+2,x0+12,z1-6,z1-1,b);
     paintRooms.push({...r,y0:b+1,y1:b+FH-1,c:pick([[.92,.92,.9],[.86,.88,.9],[.9,.88,.84]]),trim:0});
@@ -2990,7 +2990,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.29';
+const GAME_VER='v21.30';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
