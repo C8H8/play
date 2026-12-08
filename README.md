@@ -1,4 +1,4 @@
-# Dead Ground
+# C8H8
 
 A 3D zombie-apocalypse survival game that runs in the browser. Raid ruined towns, hunt in the wilds, dig into caves, build walls before nightfall, and get an old car running.
 

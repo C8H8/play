@@ -1,4 +1,4 @@
-Dead Ground — desktop version
+C8H8 — desktop version
 =============================
 
 What this is
@@ -12,10 +12,10 @@ How to play
 -----------
 1. Keep these files together in one folder:
      index.html
-     Play Dead Ground.bat            (Windows)
-     Play Dead Ground (Mac).command  (Mac)
-2. Windows: double-click "Play Dead Ground.bat".
-   Mac: double-click "Play Dead Ground (Mac).command".
+     Play C8H8.bat            (Windows)
+     Play C8H8 (Mac).command  (Mac)
+2. Windows: double-click "Play C8H8.bat".
+   Mac: double-click "Play C8H8 (Mac).command".
    (If Mac blocks it: right-click > Open, once.)
 3. The game opens in its own window. Turn on developer mode to see the FPS
    counter; it can now go past your screen's refresh rate.

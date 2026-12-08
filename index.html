@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Dead Ground</title>
+<title>C8H8</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=VT323&family=Silkscreen:wght@400;700&family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -755,8 +755,8 @@ button.dieB{display:inline-flex;align-items:center;justify-content:center;paddin
     <h3 style="margin:10px 0 4px">Players online now</h3><div id="lobbyL" class="note">—</div>
 </div>
 <div id="coinBadge" title="Coins" aria-label="Coins"><img id="coinIco" alt=""><b id="coinN">0</b></div>
-<div id="stFoot"><span><b style="font:bold 13px system-ui,sans-serif">©</b> 2026 Dead Ground</span><a href="#" data-legal="terms">Terms</a><a href="#" data-legal="privacy">Privacy</a><a href="#" id="footBug">Report a bug</a><span id="footVer"></span></div>
-<div id="stLogo">Dead Ground</div>
+<div id="stFoot"><span><b style="font:bold 13px system-ui,sans-serif">©</b> 2026 C8H8</span><a href="#" data-legal="terms">Terms</a><a href="#" data-legal="privacy">Privacy</a><a href="#" id="footBug">Report a bug</a><span id="footVer"></span></div>
+<div id="stLogo">C8H8</div>
 <div id="stTabs" role="tablist"><button id="hideUi" type="button" title="Hide UI" aria-label="Hide UI" aria-pressed="false"><img alt=""></button><button type="button" role="tab" data-tab="main" class="on" title="Home" aria-label="Home"><img alt=""></button><button type="button" role="tab" data-tab="login" title="Profile" aria-label="Profile"><img alt=""></button><button type="button" role="tab" data-tab="set" title="Settings" aria-label="Settings"><img alt=""></button><button id="stMenuBtn" type="button" title="Menu" aria-label="Menu" aria-expanded="false" aria-haspopup="true"><img alt="" src="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2012%2012%27%20shape-rendering%3D%27crispEdges%27%20fill%3D%27%23ebe6d8%27%3E%3Crect%20x%3D%271%27%20y%3D%272%27%20width%3D%2710%27%20height%3D%272%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%275%27%20width%3D%2710%27%20height%3D%272%27%2F%3E%3Crect%20x%3D%271%27%20y%3D%278%27%20width%3D%2710%27%20height%3D%272%27%2F%3E%3C%2Fsvg%3E"></button></div>
 <div class="kit hidden" id="stSet"><h1>Settings</h1><div id="stSetRows" style="display:flex;flex-direction:column;gap:12px"></div>
   <h2 style="margin:28px 0 8px">Report a bug</h2><textarea id="bugTxt" rows="4" placeholder="What happened, and what were you doing when it did?" style="width:100%;box-sizing:border-box"></textarea>
@@ -2884,7 +2884,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.21';
+const GAME_VER='v21.22';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
@@ -4742,9 +4742,9 @@ function manCell(x,z){return MANS.has(x*65536+z)}`;
   catch(err){postMessage({id:d.id,cx:d.cx,cz:d.cz,err:String(err&&err.stack||err)})}}`;
   const src=pre+'\n'+arrows+'\n'+fns+'\n'+main;
   const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'})),nW=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-2));MW.ws=[];
-  for(let i=0;i<nW;i++){const w=new Worker(url);w.onmessage=e=>mwDone(e.data);w.onerror=e=>{console.warn('Dead Ground: chunk worker failed, meshing on the main thread',e.message||e);MW.ok=false;MW.pend.clear()};
+  for(let i=0;i<nW;i++){const w=new Worker(url);w.onmessage=e=>mwDone(e.data);w.onerror=e=>{console.warn('C8H8: chunk worker failed, meshing on the main thread',e.message||e);MW.ok=false;MW.pend.clear()};
     w.postMessage({init:{SH,BTOP,BOTFULL,TILE_OF,TILE,TILE_BR,BRANCH,BASE_OF,FACES,FACE_UV,FULLBOX,TRIMC,GPAL,WALK,CS,H,G,P,GSLOTS,TS,ACOLS,AW,AH,LAZYM,CO_HALF}});MW.ws.push(w)}
-  MW.w=MW.ws[0];MW.max=nW*2;MW.rr=0;MW.ok=true}catch(e){console.warn('Dead Ground: no chunk worker',e);MW.ok=false}}
+  MW.w=MW.ws[0];MW.max=nW*2;MW.rr=0;MW.ok=true}catch(e){console.warn('C8H8: no chunk worker',e);MW.ok=false}}
 // window trims, bucketed by chunk (rebuilt when the set of windows changes)
 function mwWinBucket(cx,cz){
   // (bucketed from the windows themselves, a few thousand, not their ~20 cells each: rebuilding from every cell was a 10-25 ms stall
@@ -4775,7 +4775,7 @@ function mwRequest(cx,cz,nL,prC,co){if(MW.pend.size>=MW.max)return false;if(MW.s
   const id=++MW.id;MW.sent++;MW.pend.set(k,{id,cx,cz,co:co|0,tok:MW.tok[k]|0});
   MW.ws[(MW.rr=(MW.rr+1)%MW.ws.length)].postMessage({id,cx,cz,nL,prC,gfx:GFX,LW,BX,BZ,vox:v,hm:hmL,towns:tw,mans,bw,win,trim,lazy:LAZYM,half:CO_HALF,seed,co:co|0,sp:WORLD.sp|0},[v.buffer,hmL.buffer]);return true} // (sp: the world's layout, which some of the copied functions read)
 function mwDone(r){const k=slotOf(r.cx,r.cz),p=MW.pend.get(k);if(!p||p.id!==r.id)return;MW.pend.delete(k);
-  if(r.err){console.warn('Dead Ground: chunk worker error, meshing on the main thread\n'+r.err);if(++MW.fails>2)MW.ok=false;return}
+  if(r.err){console.warn('C8H8: chunk worker error, meshing on the main thread\n'+r.err);if(++MW.fails>2)MW.ok=false;return}
   // stale: rebuilt here meanwhile, its slot now holds another chunk, or it's no longer meant to be full detail
   if((MW.tok[k]|0)!==p.tok||!chunkIn(r.cx,r.cz)||coarseF[k]!==(r.co|0))return;if(!loaded[k]){const RB=RDB()+2;let ok=false;for(const q of players.length?players:[{pos:spawn}]){const v=q.vehicle?q.vehicle.pos:q.pos,a=Math.floor(v.x/VS/CS)-r.cx,b=Math.floor(v.z/VS/CS)-r.cz;if(a*a+b*b<=RB*RB)ok=true}if(!ok)return}
   if(loaded[k]&&(slotC[k*2]!==r.cx||slotC[k*2+1]!==r.cz))unloadChunk(k);
@@ -8494,7 +8494,7 @@ async function fbInit(){const row=$('#fbRow');if(!row)return;row.classList.remov
 async function fbSendLink(){const m=$('#fbMsg'),em=$('#fbEmail').value.trim();if(!FB.on){m.textContent=FB_CFG?'Sign-in is still loading. Try again in a moment.':'Email sign-in isn’t set up for this copy of the game yet, so names can’t be claimed here.';return}
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){m.textContent='Type your email address first.';return}
   m.textContent='Sending…';try{await FB.A.sendSignInLinkToEmail(FB.auth,em,{url:location.origin+location.pathname,handleCodeInApp:true});try{localStorage.setItem('deadground-fbmail',em)}catch(e){}
-    m.textContent='Check your inbox for a sign-in link from Dead Ground and open it on this device.'}catch(e){m.textContent='Couldn’t send the link just now. Check the address and try again.'}}
+    m.textContent='Check your inbox for a sign-in link from C8H8 and open it on this device.'}catch(e){m.textContent='Couldn’t send the link just now. Check the address and try again.'}}
 async function fbClaim(n){const m=$('#unMsg');
   if(!FB.on){m.textContent=FB_CFG?'Sign-in is still loading. Try again in a moment.':'Names can only be claimed once email sign-in is set up for this copy of the game.';return}
   if(!FB.user){m.textContent='Sign in with your email below to claim a name.';return}
@@ -12019,7 +12019,7 @@ function collectState(){
 }
 async function zip(u,mode){if(!window.CompressionStream)return null;try{const st=new Blob([u]).stream().pipeThrough(mode?new DecompressionStream('deflate-raw'):new CompressionStream('deflate-raw'));return new Uint8Array(await new Response(st).arrayBuffer())}catch(e){return null}}
 async function encodeSave(){const raw=new TextEncoder().encode(JSON.stringify(collectState()));const z=await zip(raw,0);return z?'DG1z'+b64(z):'DG1r'+b64(raw)}
-async function decodeSave(code){code=(code||'').trim();if(!/^DG1[zr]/.test(code))throw new Error('Not a Dead Ground save code');
+async function decodeSave(code){code=(code||'').trim();if(!/^DG1[zr]/.test(code))throw new Error('Not a C8H8 save code');
   let u=unb64(code.slice(4));if(code[3]==='z'){u=await zip(u,1);if(!u)throw new Error('This browser cannot unpack compressed saves')}
   const st=JSON.parse(new TextDecoder().decode(u));if(st.v!==1&&st.v!==2)throw new Error('Unknown save version');return st}
 // ---- save slots: up to five worlds. Each is stored as its compressed bytes in IndexedDB (no text encoding, so about a third of the size a
@@ -12144,7 +12144,7 @@ function lsSet(ph,f,txt){if(!LS.on)return;LS.ph=ph;let t=0;for(let i=0;i<ph;i++)
   $('#lsList').innerHTML=LS_PH.map((n,i)=>`<div style="color:${i<ph?'#a3ae5e':i===ph?'#e8e2d0':'#6a665a'}">${i<ph?'&#10003;':i===ph?'&#9656;':'&middot;'} ${n}</div>`).join('')}
 // once the world is up, every shader is checked once and any that failed to compile is reported in the console with its error
 // (compile errors aren't checked as each shader is made, so loading doesn't wait on them; this catches them anyway)
-function shaderCheck(){try{const gl=renderer.getContext();for(const q of renderer.info.programs||[])if(!gl.getProgramParameter(q.program,gl.LINK_STATUS)){const logs=gl.getAttachedShaders(q.program).map(x=>gl.getShaderInfoLog(x)).filter(Boolean).join(' | ');console.error('Dead Ground: a shader failed to compile ('+q.name+'): '+logs.slice(0,600))}}catch(e){}}
+function shaderCheck(){try{const gl=renderer.getContext();for(const q of renderer.info.programs||[])if(!gl.getProgramParameter(q.program,gl.LINK_STATUS)){const logs=gl.getAttachedShaders(q.program).map(x=>gl.getShaderInfoLog(x)).filter(Boolean).join(' | ');console.error('C8H8: a shader failed to compile ('+q.name+'): '+logs.slice(0,600))}}catch(e){}}
 function lsTick(){if(!LS.on||!running)return;
   if(gateHold){const f=gateN0?1-gateLeft/gateN0:0;lsSet(1,f,gateTerr&&winQ.length?'Generating the land you’re standing on…':`Loading the ground around you… ${Math.floor(f*100)}%`);LS.fr=0;return}
   if(LS.ph<3)lsSet(3,0,'Preparing graphics…');lsSet(3,LS.fr/3,'Preparing graphics…');
@@ -12173,13 +12173,13 @@ async function saveDlg(n){const d=$('#saveDlg'),code=await slotCode(n);if(!code)
   $('#svFile').onclick=()=>{const a=document.createElement('a'),u=URL.createObjectURL(new Blob([code],{type:'text/plain'}));a.href=u;a.download=(slotName(n).replace(/[^\w -]+/g,'').trim()||'world')+'.dgsave.txt';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);$('#svMsg').textContent='Saved as a file.'}}
 addEventListener('keydown',ev=>{const d=$('#saveDlg');if(ev.key==='Escape'&&d&&!d.classList.contains('hidden')){ev.stopImmediatePropagation();d.classList.add('hidden')}},true);
 // the footer's Terms and Privacy: plain summaries of how this game actually works
-const LEGAL={terms:['Terms',`<p>Dead Ground is a free game you play in your browser. By playing it you agree to these terms.</p>
+const LEGAL={terms:['Terms',`<p>C8H8 is a free game you play in your browser. By playing it you agree to these terms.</p>
 <h4>Playing</h4><p>Play fair and be decent to other players. Don't try to break, overload or cheat the game's online parts, or use them to harass anyone.</p>
 <h4>Your worlds</h4><p>Your worlds are saved in this browser. Clearing your browser's data deletes them, so use Save on a world to keep a copy of its code.</p>
 <h4>Coins</h4><p>Coins and the items you buy with them only exist inside the game. They have no money value and can't be traded or cashed out.</p>
 <h4>No warranty</h4><p>The game is provided as it is, without any promise that it will always work or keep your saves safe.</p>
 <h4>Changes</h4><p>These terms can change as the game changes. The version you see here is the one that applies.</p>`],
-  privacy:['Privacy',`<p>Dead Ground keeps as little about you as it can.</p>
+  privacy:['Privacy',`<p>C8H8 keeps as little about you as it can.</p>
 <h4>Saved on your device</h4><p>Your worlds, settings, coins, achievements and avatar are stored in this browser only.</p>
 <h4>Signing in</h4><p>If sign-in is switched on and you use it, your email address or Google account is used to sign you in, and your profile is stored with the sign-in service.</p>
 <h4>Bug reports</h4><p>Report a bug opens a report on GitHub with the game version, browser, screen size and the world you're in. Nothing is sent until you press Submit there.</p>
@@ -12569,6 +12569,41 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
 // scrolled. Where the browser can tie animations to scrolling (scroll-driven animations), it's handed over as one, so the browser's
 // scrolling engine moves the titles in step with the page at full frame rate; elsewhere a light script reads only the scroll
 // position each frame and moves them (no layout work while scrolling)
+// ---- the C8H8 logo: cubane (C8H8), a cube of eight carbon atoms each holding one hydrogen, drawn in pixels: the back face dark, the
+// front face lit, an atom glowing at every corner and a hydrogen out past it; beside it the formula in the game's pixel font, the
+// eights set low as subscripts. C8_ICON (the cube alone) is the browser tab's icon; C8_LOGO(h) the whole mark, h pixels tall
+const C8_ICON=(()=>{const r=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`,L=(a,b,c,d,col,w)=>`<path d="M${a} ${b}L${c} ${d}" stroke="${col}" stroke-width="${w}"/>`;
+  const BK='#5e1a10',FR='#c2412d',HI='#ff9a5c',GL='#ffd9a8',H_='#d8d2c0';let o='';
+  // hydrogens: short bonds out from each corner, a pale atom at the end
+  for(const[x,y,dx,dy]of[[6,13,-1,0],[19,13,0,1],[6,26,-1,0],[19,26,1,0],[12,6,0,-1],[25,6,1,0],[12,19,-1,0],[25,19,1,0]]){const ex=x+dx*4,ey=y+dy*4;o+=L(x+1,y+1,ex+1,ey+1,'#8a8270',1)+r(ex,ey,2,2,H_)}
+  // back face and the edges joining it to the front
+  o+=r(12,6,15,2,BK)+r(12,6,2,15,BK)+r(25,6,2,15,BK)+r(12,19,15,2,BK);
+  o+=L(7,14,13,8,'#8f2a1a',2)+L(20,14,26,8,'#8f2a1a',2)+L(7,27,13,21,'#8f2a1a',2)+L(20,27,26,21,'#8f2a1a',2);
+  // front face, lit along its top and left
+  o+=r(6,13,15,2,FR)+r(6,13,2,15,FR)+r(19,13,2,15,FR)+r(6,26,15,2,FR)+r(8,13,11,1,'#e0603c')+r(6,15,1,11,'#e0603c');
+  // the eight carbon atoms: back ones dimmer, front ones glowing
+  for(const[x,y]of[[12,6],[25,6],[12,19],[25,19]])o+=r(x-1,y-1,4,4,'#a03a22')+r(x-1,y-1,1,1,'#d8693f');
+  for(const[x,y]of[[6,13],[19,13],[6,26],[19,26]])o+=r(x-2,y-2,6,6,'rgba(255,140,80,.25)')+r(x-1,y-1,4,4,HI)+r(x-1,y-1,2,1,GL)+r(x-1,y,1,1,GL);
+  return o})();
+// the tab icon: the same cube, chunkier and without the hydrogens, so it still reads at 16 pixels
+const C8_FAV=(()=>{const r=(x,y,w,h,c)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${c}"/>`,L=(a,b,c,d)=>`<path d="M${a} ${b}L${c} ${d}" stroke="#8f2a1a" stroke-width="3"/>`;
+  let o=r(0,0,32,32,'#1a120d')+r(11,2,19,3,'#6e1f14')+r(11,2,3,19,'#6e1f14')+r(27,2,3,19,'#6e1f14')+r(11,18,19,3,'#6e1f14')+L(4,14,13,4)+L(20,14,29,4)+L(4,29,13,19)+L(20,29,29,19);
+  o+=r(2,11,19,3,'#c2412d')+r(2,11,3,19,'#c2412d')+r(18,11,3,19,'#c2412d')+r(2,27,19,3,'#c2412d');
+  for(const[x,y]of[[12,3],[28,3],[12,19],[28,19]])o+=r(x-2,y-2,5,5,'#a03a22');
+  for(const[x,y]of[[3,12],[19,12],[3,28],[19,28]])o+=r(x-2,y-2,6,6,'#ff9a5c')+r(x-2,y-2,3,2,'#ffd9a8');
+  return o})();
+const C8_ICON_SVG=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" shape-rendering="crispEdges">${C8_FAV}</svg>`;
+function C8_LOGO(h){const F="DGPixel,Silkscreen,'VT323',monospace";
+  const word=(dx,dy,big,small,ol)=>`<text x="${104+dx}" y="${70+dy}" font-family="${F}" font-size="72" letter-spacing="2"${ol?' stroke="#1a0603" stroke-width="3" stroke-linejoin="miter" paint-order="stroke"':''}><tspan fill="${big}">C</tspan><tspan font-size="40" dy="12" fill="${small}">8</tspan><tspan dy="-12" fill="${big}">H</tspan><tspan font-size="40" dy="12" fill="${small}">8</tspan></text>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 92" height="${h}" style="display:inline-block;vertical-align:middle;overflow:visible" role="img" aria-label="C8H8">`+
+    `<defs><linearGradient id="c8g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8a55"/><stop offset=".5" stop-color="#ff8a55"/><stop offset=".5" stop-color="#c2412d"/><stop offset="1" stop-color="#c2412d"/></linearGradient>`+
+    `<linearGradient id="c8o" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6df8a"/><stop offset=".5" stop-color="#d6df8a"/><stop offset=".5" stop-color="#a3ae5e"/><stop offset="1" stop-color="#a3ae5e"/></linearGradient></defs>`+
+    `<g transform="translate(2,2) scale(2.75)" shape-rendering="crispEdges">${C8_ICON}</g>`+
+    word(5,5,'#1a0603','#1a0603')+word(3,3,'#3a0d07','#2c3010')+word(0,0,'url(#c8g)','url(#c8o)',1)+`</svg>`}
+// the browser tab's icon
+{const l=document.createElement('link');l.rel='icon';l.type='image/svg+xml';l.href='data:image/svg+xml,'+encodeURIComponent(C8_ICON_SVG);document.head.appendChild(l)}
+// the loading screen: the logo over "Loading world"
+{const t=document.getElementById('lsTitle');if(t){const d=document.createElement('div');d.style.cssText='margin:0 0 22px;text-align:left';d.innerHTML=C8_LOGO(120);t.before(d)}}
 (()=>{const S=document.getElementById('start');if(!S)return;const E=document.createElement('div');E.id='stTitle';E.setAttribute('aria-hidden','true');S.appendChild(E);
   const SDA=!!(window.CSS&&CSS.supports&&CSS.supports('animation-timeline','--stsc')&&CSS.supports('timeline-scope','--stsc'));
   if(SDA)document.documentElement.classList.add('stSDA');
@@ -12576,7 +12611,8 @@ input[type=color]{border-radius:0!important;cursor:pointer}input[type=color]::-w
   const TT={main:'#playH',login:'#profPanel>h1',set:'#stSet>h1'},TN={},CP=['fontFamily','fontSize','fontWeight','fontStyle','letterSpacing','lineHeight','color','textShadow','textTransform','fontVariant'];
   let M=null,sig='',tabNow=null;const clones=new Map(),reals=new Set();
   const cloneOf=(key,src,text)=>{let c=clones.get(key);if(!c){c=document.createElement('div');c.className='stT';const cs=getComputedStyle(src);for(const k of CP)c.style[k]=cs[k];
-      c.textContent=text;E.appendChild(c);clones.set(key,c)}return c};
+      // (on Home the title is the game's logo, the same height as the other pages' titles)
+      if(key==='tab'&&tabNow==='main'){c.innerHTML=C8_LOGO(Math.round(parseFloat(cs.lineHeight)||84));c.style.textShadow='none'}else c.textContent=text;E.appendChild(c);clones.set(key,c)}return c};
   // where a copy is (its top on screen) and how visible it is, s pixels down the page. cen is the heading's centre in page
   // coordinates, a: it starts crossing the bar's edge, b: its centre reaches the bar's centre line, p: the next heading starts
   // pushing it up

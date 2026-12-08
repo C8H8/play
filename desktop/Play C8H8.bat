@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions
-rem ---- Dead Ground desktop launcher (Windows) ----
+rem ---- C8H8 desktop launcher (Windows) ----
 rem Starts Chrome or Edge in its own window with the frame-rate cap and
 rem background throttling switched off, pointing at the game file next to
 rem this script. Uses its own browser profile so the flags always apply,

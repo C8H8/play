@@ -1,6 +1,6 @@
 # Setting up email sign-up and log-in
 
-Outside Claude (on GitHub Pages or through the desktop launcher), players sign up and log in from the **Profile** button at the top right of the main menu, with an email and a password. Dead Ground uses Firebase Authentication for this: signing up emails a verification link, and once the address is verified the player can claim a username. **Forgot password** emails a reset link. Names are stored in Firestore, and the rules below let a name be claimed only by a verified account, and only if it's free or already theirs.
+Outside Claude (on GitHub Pages or through the desktop launcher), players sign up and log in from the **Profile** button at the top right of the main menu, with an email and a password. C8H8 uses Firebase Authentication for this: signing up emails a verification link, and once the address is verified the player can claim a username. **Forgot password** emails a reset link. Names are stored in Firestore, and the rules below let a name be claimed only by a verified account, and only if it's free or already theirs.
 
 Until the config in step 4 is pasted into the game, the email and password boxes are disabled and names can't be claimed outside Claude. Inside Claude, names keep using your Claude account as before.
 
@@ -63,7 +63,7 @@ service cloud.firestore {
 ## 4. Register the web app and copy its config
 
 1. Open **Project settings** (the gear next to *Project Overview*).
-2. Under **Your apps**, click the **Web** icon (`</>`), give it a nickname (for example `Dead Ground`), and click **Register app**. Firebase Hosting isn't needed.
+2. Under **Your apps**, click the **Web** icon (`</>`), give it a nickname (for example `C8H8`), and click **Register app**. Firebase Hosting isn't needed.
 3. Firebase shows a `firebaseConfig` object like this:
 
 ```js
