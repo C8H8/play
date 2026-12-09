@@ -2868,12 +2868,36 @@ function gasStation(lx,lz,S){DCTX='gas';DZ0=null;
 // ---- parks: grass, a gravel loop and cross paths, a fountain, benches, a swing set, a slide, picnic tables and lamps
 function park(lx,lz,S){const g=G+1,cx=lx+S/2,cz=lz+S/2;
   for(let x=lx;x<lx+S;x++)for(let z=lz;z<lz+S;z++){const dx=x+.5-cx,dz=z+.5-cz,d=Math.hypot(dx,dz);let b=B.GRASS;
-    if(Math.abs(dx)<1.6||Math.abs(dz)<1.6||Math.abs(d-10)<1.2)b=B.DIRT;if(d<3.4)b=B.STONE;setv(x,g,z,b);
+    if(Math.abs(dx)<1.6||Math.abs(dz)<1.6||Math.abs(d-7)<1.2)b=B.DIRT; // (the loop at 7 out, was 10: that left no corner big enough for a swing set)if(d<3.4)b=B.STONE;setv(x,g,z,b);
     if(d>=2.3&&d<3.4)setv(x,g+1,z,B.STONE);else if(d<2.3)setv(x,g,z,255)}
   // a low hedge-and-fence edge would block the paths; corner trees instead
   for(const[x,z]of[[lx+3,lz+3],[lx+S-4,lz+3],[lx+3,lz+S-4],[lx+S-4,lz+S-4],[lx+3,lz+9],[lx+S-4,lz+S-10]])if(rng()<.85)tree(x,z);
-  for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4;furnSpecs.push(['pbench',(cx+Math.sin(a)*12.2)*VS,(g+1)*VS,(cz+Math.cos(a)*12.2)*VS,a+Math.PI])}
-  furnSpecs.push(['swing',(lx+7)*VS,(g+1)*VS,(lz+S-7)*VS,0],['slide',(lx+S-7)*VS,(g+1)*VS,(lz+7)*VS,Math.PI/2],['picnic',(lx+S-7)*VS,(g+1)*VS,(lz+S-7)*VS,R(-.3,.3)],['picnic',(lx+7)*VS,(g+1)*VS,(lz+7)*VS,R(-.3,.3)]);
+  // the benches, swing set, slide and picnic tables, each on a clear patch of grass: a map of the park's blocks marks the paths, the fountain,
+  // tree trunks (with a block round them) and the lamps as taken, and each thing goes at the nearest spot to where it belongs (the benches
+  // round the loop on the diagonals, the play things and tables in the four corners) where its whole footprint (in blocks, with room to use
+  // it: a swing set's swing, a slide's run-out) is free, turned square to face the fountain. They used to be put at fixed spots, and the
+  // corner ones landed right on the benches (and the swing on the path)
+  const occ=new Uint8Array(S*S),take=(x0,z0,x1,z1)=>{for(let x=Math.max(0,x0);x<=Math.min(S-1,x1);x++)for(let z=Math.max(0,z0);z<=Math.min(S-1,z1);z++)occ[x*S+z]=1};
+  for(let x=0;x<S;x++)for(let z=0;z<S;z++){const dx=lx+x+.5-cx,dz=lz+z+.5-cz,d=Math.hypot(dx,dz);if(Math.abs(dx)<1.6||Math.abs(dz)<1.6||Math.abs(d-7)<1.2||d<3.4)occ[x*S+z]=1} // (the paths and the fountain, by the same sums that laid them)
+  for(const[x,z]of[[3,3],[S-4,3],[3,S-4],[S-4,S-4],[3,9],[S-4,S-10]])take(x-1,z-1,x+1,z+1);
+  for(let x=0;x<S;x++)for(let z=0;z<S;z++)for(let dy=1;dy<=5;dy++)if(get(lx+x,g+dy,lz+z))occ[x*S+z]=1; // (whatever the trees put within 2.5 m of the grass, as tall as a swing set: trunks, roots, low limbs, fallen logs, stumps)
+  for(const[x,z]of[[S/2-2.4,1.5],[S/2+2.4,S-1.5],[1.5,S/2+2.4],[S-1.5,S/2-2.4]])take(Math.floor(x),Math.floor(z),Math.floor(x),Math.floor(z));
+  // footprint (blocks across x the way it faces, along z) and room left round it
+  const FP={pbench:[4,2,0],swing:[7,5,0],slide:[2,7,0],picnic:[4,4,0]}; // (the swing set with a block of swing room front and back)
+  const place=(kind,tx,tz)=>{const[w,d,m]=FP[kind];
+    for(let r=0;r<14;r++)for(let ox=-r;ox<=r;ox++)for(let oz=-r;oz<=r;oz++){if(Math.max(Math.abs(ox),Math.abs(oz))!==r)continue;const px=tx+ox,pz=tz+oz,dx=S/2-px,dz=S/2-pz;
+      // face the fountain, square to the grid (furniture turns only in quarter turns): along whichever way it's further off
+      const yaw=Math.abs(dx)>Math.abs(dz)?(dx>0?Math.PI/2:-Math.PI/2):(dz>0?0:Math.PI),side=Math.abs(dx)>Math.abs(dz),W=side?d:w,D=side?w:d;
+      const x0=Math.round(px-W/2)-m,z0=Math.round(pz-D/2)-m,x1=x0+W-1+2*m,z1=z0+D-1+2*m;if(x0<1||z0<1||x1>S-2||z1>S-2)continue;
+      let ok=true;for(let x=x0;x<=x1&&ok;x++)for(let z=z0;z<=z1;z++)if(occ[x*S+z]){ok=false;break}
+      if(ok){take(x0,z0,x1,z1);return[lx+x0+m+W/2,lz+z0+m+D/2,yaw]}}
+    return null};
+  const at=(kind,tx,tz,yaw)=>{const q=place(kind,tx,tz);return q?[q[0]*VS,(g+1)*VS,q[1]*VS,yaw==null?q[2]:yaw]:null};
+  const sw=at('swing',7,S-7),sl=at('slide',S-7,7),py1=R(-.3,.3),py2=R(-.3,.3),p1=at('picnic',S-7,S-7,py1),p2=at('picnic',7,7,py2),bn=[];
+  for(let k=0;k<4;k++){const a=k*Math.PI/2+Math.PI/4;bn.push(at('pbench',Math.round(S/2+Math.sin(a)*9.4),Math.round(S/2+Math.cos(a)*9.4))) /* (just outside the loop on the diagonals) */}
+  // (the same pieces in the same order as ever, so saved worlds' records of broken things still match; one with nowhere to go sits off out of sight)
+  const off=[(lx+1)*VS,-50,(lz+1)*VS,0];for(const b of bn)furnSpecs.push(['pbench',...(b||off)]);
+  furnSpecs.push(['swing',...(sw||off)],['slide',...(sl||off)],['picnic',...(p1||off)],['picnic',...(p2||off)]);
   for(const[x,z]of[[cx-2.4,lz+1.5],[cx+2.4,lz+S-1.5],[lx+1.5,cz+2.4],[lx+S-1.5,cz-2.4]])furnSpecs.push(['lamppost',x*VS,(g+1)*VS,z*VS,Math.atan2(cx-x,cz-z)])}
 // ---- malls: a tall hall with a skylight, a row of shop units with glass fronts, a food court and a fountain bench area
 function mall(lx,lz,S){DCTX='mall';DZ0=null;
@@ -3009,7 +3033,7 @@ const canvas=$('#c');
 let isTouch=!!(window.matchMedia&&matchMedia('(pointer: coarse)').matches&&!matchMedia('(any-pointer: fine)').matches),EMU_MOBILE=false; // (EMU_MOBILE: developer mode's Emulate mobile, the touch layout on a computer for one game)
 // ---------------- coins, achievements and your avatar. Everything is kept in this browser (deadground-wallet). Coins come from
 // achievements and from every 100 zombies you kill; they buy hair styles, body types, accessories and dance animations for your avatar
-const GAME_VER='v21.31';
+const GAME_VER='v21.32';
 const W_DEF={coins:0,earned:0,kills:0,ach:{},owned:{},st:{},eq:{hair:'classic',hairCol:'#5a2a1a',body:'regular',face:'plain',head:'hs_cube',armR:'armR_regular',armL:'armL_regular',legR:'legR_regular',legL:'legL_regular',acc:[],mv:{run:'run_default',swim:'swim_default',jump:'jump_default',fall:'fall_default',walk:'walk_default',climb:'climb_default'}}};
 let WAL=(()=>{try{const w=JSON.parse(localStorage.getItem('deadground-wallet')||'null');if(w)return Object.assign({},W_DEF,w,{st:Object.assign({},w.st),ach:Object.assign({},w.ach),owned:Object.assign({},w.owned),eq:(q=>{if(q.hair==='cap')q.hair='classic';q.mv=Object.assign({},W_DEF.eq.mv,(w.eq||{}).mv);q.acc=[...(q.acc||[])];return q})(Object.assign({},W_DEF.eq,w.eq))})}catch(e){}return JSON.parse(JSON.stringify(W_DEF))})();
 function walSave(){try{localStorage.setItem('deadground-wallet',JSON.stringify(WAL))}catch(e){}try{walUI()}catch(e){}}
